@@ -30,6 +30,7 @@ public partial class Plugin : LazyPlugin
 
     public override void Initialize()
     {
+        ModifyClientDetect.Initialize();
         CommandPlaceholderHandle.Register();
         ServerApi.Hooks.GamePostInitialize.Register(this, this.PostInitialize);
         ServerApi.Hooks.ServerJoin.Register(this, this.OnJoin);

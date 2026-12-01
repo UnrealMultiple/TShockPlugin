@@ -6,4 +6,14 @@
 	<ItemGroup>
 	  <ProjectReference Include="..\LazyAPI\LazyAPI.csproj" />
 	</ItemGroup>
+	<ItemGroup>
+	  <None Remove="Resources\detector.so" />
+	  <None Remove="Resources\detector.dll" />
+	  <EmbeddedResource Include="Resources\detector.so">
+	    <LogicalName>ServerTools.Resources.detector.so</LogicalName>
+	  </EmbeddedResource>
+	  <EmbeddedResource Include="Resources\detector.dll">
+	    <LogicalName>ServerTools.Resources.detector.dll</LogicalName>
+	  </EmbeddedResource>
+	</ItemGroup>
 </Project>

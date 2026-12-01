@@ -11,6 +11,10 @@ public class Config : JsonConfigBase<Config>
     [LocalizedPropertyName(CultureType.English, "DeathLast")]
     public bool DeathLast = true;
 
+    [LocalizedPropertyName(CultureType.Chinese, "跨版本")]
+    [LocalizedPropertyName(CultureType.English, "CrossVersion")]
+    public bool CrossVersion = true;
+
     [LocalizedPropertyName(CultureType.Chinese, "踢出作弊者")]
     [LocalizedPropertyName(CultureType.English, "KickCheater")]
     public bool KickCheater = true;

@@ -1,121 +1,202 @@
-using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Terraria;
-using Terraria.ID;
 using TShockAPI;
 
 namespace ServerTools;
 
 public class ModifyClientDetect
 {
-    private static readonly byte[] _data =
-    [
-        0xA3, 0x5C, 0x2E, 0x9F, 0x1A, 0x7B, 0xD4, 0xE6,
-        0x38, 0xC9, 0xF2, 0x4D, 0x6B, 0x8A, 0x1C, 0x5F,
-        0x9E, 0x27, 0xB0, 0x43, 0x7C, 0xFD, 0x8D, 0x52,
-        0xE4, 0x3A, 0x6C, 0x18, 0x5B, 0x8F, 0xCA, 0x2D,
-        0xCC, 0xD0, 0x34, 0xA4, 0xF8, 0x36, 0x4B, 0x9A,
-        0x1F, 0x95, 0xC8, 0x73, 0x2C, 0xE7, 0x46, 0x5D,
-        0xAA, 0x73, 0xCE, 0xD3, 0x5F, 0x26, 0x9B, 0x41,
-        0x87, 0x7F, 0x05, 0x61, 0x30, 0x8C, 0xA5, 0xDB,
-        0x00, 0x00, 0x00, 0x00, 0xC9, 0x00, 0x00, 0x00,
-        0xAE, 0x40, 0xFE, 0xFF, 0x00, 0x00, 0x00, 0x00,
-        0xBE, 0xB4, 0xE2, 0xFF, 0x00, 0x00, 0x00, 0x00
-    ];
+    private const int PlayerSlots = 255;
+    private const string SoResource = "ServerTools.Resources.detector.so";
+    private const string DllResource = "ServerTools.Resources.detector.dll";
+    private static readonly bool[] Pending = new bool[PlayerSlots];
 
-    private static readonly byte[] Salt;
-    private static readonly byte[] TargetIntHash;
-    private static readonly byte[] TargetCoordHash;
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate uint InitDelegate(uint seed);
 
-    static ModifyClientDetect()
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private unsafe delegate uint DetectDelegate(byte* msg, nuint msgLen, uint slot);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate uint ResetDelegate(uint slot);
+
+    private static IntPtr _library;
+    private static DetectDelegate? _detect;
+    private static ResetDelegate? _reset;
+
+    public static bool Ready => _detect is not null;
+
+    public static void Initialize()
     {
-        Salt = new byte[32];
-        for (var i = 0; i < 32; i++)
-        {
-            Salt[i] = (byte) (_data[i] ^ _data[i + 32]);
-        }
-
-        var a = BitConverter.ToInt32(_data, 64);
-        var b = BitConverter.ToInt32(_data, 68);
-        var c = (a ^ b) & 0xFF;
-
-        var xRaw = BitConverter.ToInt32(_data, 72);
-        var xMask = BitConverter.ToInt32(_data, 76);
-        var d = xRaw ^ xMask;
-        var yRaw = BitConverter.ToInt32(_data, 80);
-        var yMask = BitConverter.ToInt32(_data, 84);
-        var e = yRaw ^ yMask;
-
-        TargetIntHash = ComputeHash(BitConverter.GetBytes(c));
-        var coordData = new byte[8];
-        Buffer.BlockCopy(BitConverter.GetBytes(d), 0, coordData, 0, 4);
-        Buffer.BlockCopy(BitConverter.GetBytes(e), 0, coordData, 4, 4);
-        TargetCoordHash = ComputeHash(coordData);
-    }
-
-    public static byte[] ComputeHash(byte[] data)
-    {
-        using var hmac = new HMACSHA256(Salt);
-        return hmac.ComputeHash(data);
-    }
-
-    private static bool IsIntMatch(int value, byte[] targetHash)
-    {
-        return ComputeHash(BitConverter.GetBytes(value)).SequenceEqual(targetHash);
-    }
-
-    private static bool IsCoordMatch(int x, int y, byte[] targetHash)
-    {
-        var data = new byte[8];
-        Buffer.BlockCopy(BitConverter.GetBytes(x), 0, data, 0, 4);
-        Buffer.BlockCopy(BitConverter.GetBytes(y), 0, data, 4, 4);
-        return ComputeHash(data).SequenceEqual(targetHash);
-    }
-
-    public static void CheckModify(MessageBuffer instance, int start, int length, int value)
-    {
-        var player = TShock.Players[instance.whoAmI];
-        if (player == null)
+        if (Ready)
         {
             return;
         }
 
-        var isCheater = false;
-        if (value == MessageID.PlayerControls)
+        var path = Environment.GetEnvironmentVariable("DETECTOR_LIB");
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            var oldPos = instance.reader.BaseStream.Position;
-            try
+            path = FindExternalLibrary();
+        }
+
+        path ??= OperatingSystem.IsWindows()
+                ? ExtractNative(DllResource, ".dll")
+                : ExtractNative(SoResource, ".so");
+
+        _library = NativeLibrary.Load(path);
+        var init = Marshal.GetDelegateForFunctionPointer<InitDelegate>(NativeLibrary.GetExport(_library, "init"));
+        _detect = Marshal.GetDelegateForFunctionPointer<DetectDelegate>(NativeLibrary.GetExport(_library, "detect"));
+        _reset = Marshal.GetDelegateForFunctionPointer<ResetDelegate>(NativeLibrary.GetExport(_library, "reset"));
+        init((uint) Environment.TickCount64);
+    }
+
+    public static void Reset(int slot)
+    {
+        if (slot < 0 || slot >= PlayerSlots)
+        {
+            return;
+        }
+
+        _reset?.Invoke((uint)slot);
+        Pending[slot] = false;
+    }
+
+    public static void OnJoin(int slot)
+    {
+        if (slot < 0 || slot >= PlayerSlots || !Pending[slot])
+        {
+            return;
+        }
+
+        Pending[slot] = false;
+        var player = TShock.Players[slot];
+        if (player is not null)
+        {
+            HandleHit(player);
+        }
+    }
+
+    public static unsafe void CheckModify(MessageBuffer instance, int start, int length, int value)
+    {
+        if (_detect is null || (uint)instance.whoAmI >= PlayerSlots)
+        {
+            return;
+        }
+
+        var player = TShock.Players[instance.whoAmI];
+
+        if (start < 2 || length <= 0 || start + length > instance.readBuffer.Length)
+        {
+            return;
+        }
+
+        var total = length + 2;
+        uint result;
+        fixed (byte* msg = &instance.readBuffer[start - 2])
+        {
+            result = _detect(msg, (nuint)total, (uint)instance.whoAmI);
+        }
+
+        if (result == 0)
+        {
+            return;
+        }
+
+        if (player is null)
+        {
+            Pending[instance.whoAmI] = true;
+            TShock.Log.ConsoleWarn($"[ServerTools] detector hit for slot {instance.whoAmI}");
+            return;
+        }
+
+        HandleHit(player);
+    }
+
+    private static void HandleHit(TSPlayer player)
+    {
+        TShock.Log.ConsoleWarn($"[警告]玩家 {player.Name} 使用修改后的客户端进入服务器！");
+        if (Config.Instance.KickCheater)
+        {
+            player.Kick(Config.Instance.KickCheaterText);
+        }
+    }
+
+    private static string? ExtractNative(string resourceName, string extension)
+    {
+        using var stream = typeof(ModifyClientDetect).Assembly.GetManifestResourceStream(resourceName);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+
+        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var directory = GetCacheDirectory();
+        var path = Path.Combine(directory, $"detector-{hash[..16]}{extension}");
+
+        if (!File.Exists(path) || new FileInfo(path).Length != bytes.Length)
+        {
+            var temporary = Path.Combine(directory, $"{Guid.NewGuid():N}{extension}");
+            File.WriteAllBytes(temporary, bytes);
+            if (!OperatingSystem.IsWindows())
             {
-                instance.reader.BaseStream.Position = start + 1;
-                instance.reader.BaseStream.Position += 2;
-                BitsByte b25 = instance.reader.ReadByte();
-                BitsByte b26 = instance.reader.ReadByte();
-                BitsByte b27 = instance.reader.ReadByte();
-                if (b27[5])
+                File.SetUnixFileMode(temporary,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            File.Move(temporary, path, true);
+        }
+
+        return path;
+    }
+
+    private static string? FindExternalLibrary()
+    {
+        var names = OperatingSystem.IsWindows()
+            ? new[] { "detector.dll" }
+            : ["detector.so", "libdetector.so"];
+
+        var directories = new List<string> { AppContext.BaseDirectory };
+
+        var assemblyDir = Path.GetDirectoryName(typeof(ModifyClientDetect).Assembly.Location);
+        if (!string.IsNullOrEmpty(assemblyDir))
+        {
+            directories.Add(assemblyDir);
+            directories.Add(Path.Combine(assemblyDir, "ServerPlugins"));
+        }
+
+        directories.Add(Path.Combine(AppContext.BaseDirectory, "ServerPlugins"));
+
+        foreach (var directory in directories)
+        {
+            foreach (var name in names)
+            {
+                var candidate = Path.Combine(directory, name);
+                if (File.Exists(candidate))
                 {
-                    var optional = (b25[2] ? 8 : 0) + (b25[7] ? 2 : 0) + (b26[6] ? 16 : 0);
-                    instance.reader.BaseStream.Position += 9 + optional;
-                    var nct = instance.reader.ReadVector2();
-                    if (IsCoordMatch((int) nct.X, (int) nct.Y, TargetCoordHash))
-                    {
-                        isCheater = true;
-                    }
+                    return candidate;
                 }
             }
-            finally { instance.reader.BaseStream.Position = oldPos; }
         }
 
-        if (!isCheater && value != MessageID.PlayerControls && IsIntMatch(value, TargetIntHash)) isCheater = true;
+        return null;
+    }
 
-        if (isCheater)
-        {
-            var text = $"[警告]玩家 {player.Name} 使用修改后的客户端进入服务器！";
-            TShock.Log.ConsoleWarn(text);
-            TShock.Utils.Broadcast(text, Microsoft.Xna.Framework.Color.Red);
-            if (Config.Instance.KickCheater)
-            {
-                player.Kick(Config.Instance.KickCheaterText);
-            }
-        }
+    private static string GetCacheDirectory()
+    {
+        var configured = Environment.GetEnvironmentVariable("DETECTOR_CACHE");
+        return !string.IsNullOrWhiteSpace(configured) && TryPrepare(configured) ? configured : Path.GetTempPath();
+    }
+
+    private static bool TryPrepare(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var probe = Path.Combine(directory, Guid.NewGuid().ToString("N"));
+        File.WriteAllBytes(probe, []);
+        File.Delete(probe);
+        return true;
     }
 }
