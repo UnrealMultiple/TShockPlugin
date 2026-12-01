@@ -1976,7 +1976,7 @@
   },
   {
     "Name": "Noagent",
-    "Version": "1.0.5.1",
+    "Version": "1.0.6.0",
     "Author": "[星迹]Jonesn，肝帝熙恩更新适配1449",
     "Description": {
       "en-US": "Disable proxy login",
@@ -1994,7 +1994,9 @@
     },
     "AssemblyName": "Noagent",
     "Path": "Noagent.dll",
-    "Dependencies": [],
+    "Dependencies": [
+      "LazyAPI"
+    ],
     "HotReload": true
   },
   {
