@@ -151,7 +151,7 @@
 | [ModifyWeapons](./src/ModifyWeapons/README.md) | 修改武器 | [LazyAPI](./src/LazyAPI/README.md) |
 | [MonsterRegen](./src/MonsterRegen/README.md) | 怪物进度回血 |  |
 | [MusicPlayer](./src/MusicPlayer/README.md) | 简易音乐播放器 |  |
-| [Noagent](./src/Noagent/README.md) | 禁止代理 ip 进入 |  |
+| [Noagent](./src/Noagent/README.md) | 禁止代理 ip 进入 | [LazyAPI](./src/LazyAPI/README.md) |
 | [NormalDropsBags](./src/NormalDropsBags/README.md) | 普通难度宝藏袋 |  |
 | [NoteWall](./src/NoteWall/README.md) | 留言墙 | [LazyAPI](./src/LazyAPI/README.md) [linq2db]() |
 | [NurseHeal](./src/NurseHeal/README.md) | 护士治疗 |  |
