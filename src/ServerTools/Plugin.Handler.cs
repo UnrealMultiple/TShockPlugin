@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using Newtonsoft.Json;
@@ -6,6 +6,9 @@ using ServerTools.DB;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Terraria;
+using Terraria.Localization;
+using Terraria.Social;
+using Terraria.Social.Steam;
 using TerrariaApi.Server;
 using TShockAPI;
 using TShockAPI.Hooks;
@@ -282,6 +285,8 @@ public partial class Plugin
 
     private void OnLeave(LeaveEventArgs args)
     {
+        ModifyClientDetect.Reset(args.Who);
+
         var ply = TShock.Players[args.Who];
         if (ply == null)
         {
@@ -392,6 +397,39 @@ public partial class Plugin
             return;
         }
 
+        if(Config.Instance.CrossVersion && args.MsgID == PacketTypes.ConnectRequest)
+        {
+            var remoteAddress = Netplay.Clients[args.Msg.whoAmI].Socket.GetRemoteAddress();
+            if (SocialAPI.Network is NetServerSocialModule netServerSocialModule && netServerSocialModule.ShouldBlockAsNotFriends(remoteAddress))
+            {
+                NetMessage.TrySendData(2, args.Msg.whoAmI, -1, NetworkText.FromKey("Net.SteamHostOnlyAllowsFriends"));
+            }
+            else if (Main.dedServ && Netplay.IsBanned(remoteAddress))
+            {
+                NetMessage.TrySendData(2, args.Msg.whoAmI, -1, Lang.mp[3].ToNetworkText());
+            }
+            else
+            {
+                if (Netplay.Clients[args.Msg.whoAmI].State != 0)
+                {
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(Netplay.ServerPassword))
+                {
+                    Netplay.Clients[args.Msg.whoAmI].State = 1;
+                    NetMessage.TrySendData(3, args.Msg.whoAmI);
+                }
+                else
+                {
+                    Netplay.Clients[args.Msg.whoAmI].State = -1;
+                    NetMessage.TrySendData(37, args.Msg.whoAmI);
+                }
+            }
+            args.Handled = true;
+            return;
+        }
+
         if (Config.Instance.PickUpMoney && args.MsgID == PacketTypes.SyncExtraValue)
         {
             using BinaryReader reader = new(new MemoryStream(args.Msg.readBuffer, args.Index, args.Length));
@@ -447,6 +485,8 @@ public partial class Plugin
         {
             return;
         }
+
+        ModifyClientDetect.OnJoin(args.Who);
 
         if (Config.Instance.OnlySoftCoresAreAllowed)
         {
