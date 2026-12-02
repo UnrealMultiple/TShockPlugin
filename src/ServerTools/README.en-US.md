@@ -205,6 +205,9 @@ The plugin identifies modified clients by detecting specific network packet sign
 
 ## Changelog
 
+### v1.3.1.2
+- When the detector library or MonoMod hooks are unavailable (Linux ARM64), only those features are turned off and the plugin still loads
+
 ### v1.3.1.1
 - Added command placeholder feature supporting `*all*` (all players), `*group*` (specific group), `*team*` (specific team: none/red/green/blue/yellow/purple), auto-expanding and executing commands for each matched player
 

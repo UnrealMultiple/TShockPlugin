@@ -10,7 +10,9 @@ using TShockAPI;
 public class Plugin : TerrariaPlugin
 {
     public override string Name => "RecipesBrowser";
-    public override Version Version => new Version(1, 1, 3, 1);
+    public override Version Version => new Version(1, 1, 3, 2);
+
+    private bool usingDetours;
 
     public override string Author => "棱镜,羽学适配,Cai优化";
 
@@ -24,7 +26,15 @@ public class Plugin : TerrariaPlugin
     public override void Initialize()
     {
         Commands.ChatCommands.Add(new Command("RecipesBrowser", this.FindRecipe, "find", "fd", "查"));
-        IL.Terraria.Lang.BuildMapAtlas += this.LangOnBuildMapAtlas;
+        try
+        {
+            IL.Terraria.Lang.BuildMapAtlas += this.LangOnBuildMapAtlas;
+            this.usingDetours = true;
+        }
+        catch (NotImplementedException)
+        {
+            // MonoMod有些平台不支持运行时挂钩(例如Linux ARM64)，此时跳过地图名称补丁
+        }
         MapHelper.Initialize();
         Lang.BuildMapAtlas();
     }
@@ -34,7 +44,10 @@ public class Plugin : TerrariaPlugin
         if (disposing)
         {
             Commands.ChatCommands.RemoveAll(x => x.CommandDelegate == this.FindRecipe);
-            IL.Terraria.Lang.BuildMapAtlas -= this.LangOnBuildMapAtlas;
+            if (this.usingDetours)
+            {
+                IL.Terraria.Lang.BuildMapAtlas -= this.LangOnBuildMapAtlas;
+            }
         }
         base.Dispose(disposing);
     }

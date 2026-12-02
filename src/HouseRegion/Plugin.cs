@@ -19,7 +19,12 @@ public class HousingPlugin : LazyPlugin
     public override string Author => "GK 阁下 改良 Eustia、十七";
     public override string Description => GetString("一个著名的用于保护房屋的插件。");
     public override string Name => System.Reflection.Assembly.GetExecutingAssembly().GetName().Name!;
-    public override Version Version => new Version(1, 0, 5, 1);
+    public override Version Version => new Version(1, 0, 5, 2);
+
+    // 在TShock之前处理数据包，与MonoMod钩子的执行顺序一致
+    private const int GetDataHookPriority = 10;
+
+    private bool usingDetours;
 
     public HousingPlugin(Main game) : base(game)
     {
@@ -86,8 +91,18 @@ public class HousingPlugin : LazyPlugin
         ServerApi.Hooks.ServerLeave.Register(this, this.OnLeave); //玩家退出服务器
         ServerApi.Hooks.GamePostInitialize.Register(this, this.PostInitialize); //地图读入后
         OTAPI.Hooks.Chest.QuickStack += ChestOnQuickStack;
-        CraftingRequests.CanCraftFromChest += CraftingRequestsOnCanCraftFromChest;
-        Hooks.MessageBuffer.InvokeGetData += MessageBufferOnInvokeGetData;
+        try
+        {
+            CraftingRequests.CanCraftFromChest += CraftingRequestsOnCanCraftFromChest;
+            Hooks.MessageBuffer.InvokeGetData += MessageBufferOnInvokeGetData;
+            this.usingDetours = true;
+        }
+        catch (NotImplementedException)
+        {
+            // MonoMod有些平台不支持运行时挂钩(例如Linux ARM64)，退回到TSAPI数据包钩子；附近合成防护在这些平台上不可用
+            ServerApi.Hooks.NetGetData.Register(this, this.OnNetGetData, GetDataHookPriority);
+            TShock.Log.ConsoleWarn(GetString("[HouseRegion] 当前平台不支持MonoMod钩子，已改用NetGetData；附近合成防护已停用。"));
+        }
     }
 
     private static bool CraftingRequestsOnCanCraftFromChest(CraftingRequests.orig_CanCraftFromChest orig, Chest chest, int whoAmI)
@@ -157,19 +172,35 @@ public class HousingPlugin : LazyPlugin
         e.Result = HookResult.Cancel;
     }
 
+    private void OnNetGetData(GetDataEventArgs e)
+    {
+        if (!e.Handled)
+        {
+            e.Handled = HandleHousePacket(e.MsgID, e.Msg, e.Index, Math.Max(e.Length - 1, 0));
+        }
+    }
+
+    // 返回true表示数据包已被房屋保护拦截
+    private static bool HandleHousePacket(PacketTypes packetId, MessageBuffer buffer, int offset, int length)
+    {
+        var user = TShock.Players[buffer.whoAmI];
+        using var data = new MemoryStream(buffer.readBuffer, offset, length);
+        try
+        {
+            return GetDataHandlers.HandlerGetData(packetId, user, data);
+        }
+        catch (Exception ex)
+        {
+            TShock.Log.Error(GetString("房屋插件错误传递时出错:") + ex);
+            return false;
+        }
+    }
+
     private static bool MessageBufferOnInvokeGetData(Hooks.MessageBuffer.orig_InvokeGetData orig, MessageBuffer instance, ref byte packetId, ref int readOffset, ref int start, ref int length, ref int messageType, int maxPackets)
     {
-        var user = TShock.Players[instance.whoAmI];
-        using (var data = new MemoryStream(instance.readBuffer, readOffset, length))
+        if (HandleHousePacket((PacketTypes) packetId, instance, readOffset, length))
         {
-            try
-            {
-                if (GetDataHandlers.HandlerGetData((PacketTypes) packetId, user, data))
-                {
-                    return false;
-                }
-            }
-            catch (Exception ex) { TShock.Log.Error(GetString("房屋插件错误传递时出错:") + ex); }
+            return false;
         }
 
         return orig.Invoke(instance, ref packetId, ref readOffset, ref start, ref length, ref messageType,
@@ -187,8 +218,15 @@ public class HousingPlugin : LazyPlugin
             Update.Elapsed -= this.OnUpdate;
             Update.Stop(); //销毁时钟
             OTAPI.Hooks.Chest.QuickStack -= ChestOnQuickStack;
-            CraftingRequests.CanCraftFromChest -= CraftingRequestsOnCanCraftFromChest;
-            Hooks.MessageBuffer.InvokeGetData -= MessageBufferOnInvokeGetData;
+            if (this.usingDetours)
+            {
+                CraftingRequests.CanCraftFromChest -= CraftingRequestsOnCanCraftFromChest;
+                Hooks.MessageBuffer.InvokeGetData -= MessageBufferOnInvokeGetData;
+            }
+            else
+            {
+                ServerApi.Hooks.NetGetData.Deregister(this, this.OnNetGetData);
+            }
         }
 
         base.Dispose(disposing);

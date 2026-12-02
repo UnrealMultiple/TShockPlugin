@@ -16,7 +16,7 @@ public partial class Plugin : LazyPlugin
 
     public override string Name => Assembly.GetExecutingAssembly().GetName().Name!;
 
-    public override Version Version => new Version(1, 3, 1, 1);
+    public override Version Version => new Version(1, 3, 1, 2);
 
     public const string ReaderPath = "ReaderPlayers";
 
@@ -28,9 +28,19 @@ public partial class Plugin : LazyPlugin
         }
     }
 
+    private bool usingDetours;
+
     public override void Initialize()
     {
-        ModifyClientDetect.Initialize();
+        try
+        {
+            ModifyClientDetect.Initialize();
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        {
+            // 检测库只提供x86-64版本
+            TShock.Log.ConsoleWarn(GetString("[ServerTools] 修改客户端检测库无法在当前平台加载，已停用该功能。"));
+        }
         CommandPlaceholderHandle.Register();
         ServerApi.Hooks.GamePostInitialize.Register(this, this.PostInitialize);
         ServerApi.Hooks.ServerJoin.Register(this, this.OnJoin);
@@ -48,13 +58,22 @@ public partial class Plugin : LazyPlugin
         GetDataHandlers.PlayerSpawn.Register(this.OnPlayerSpawn);
         GetDataHandlers.PlayerUpdate.Register(this.OnUpdate);
         PlayerHooks.PlayerCommand += CommandPlaceholderHandle.Handle;
-        On.Terraria.NPC.Spawner.GetSpawnRate += this.Spawner_GetSpawnRate;
-        HookManager.Add(typeof(TSRestPlayer).GetConstructor([typeof(string), typeof(TShockAPI.Group)])!, RestPlayerCtor);
-        HookManager.Add(typeof(Commands).GetMethod("ViewAccountInfo", BindingFlags.NonPublic | BindingFlags.Static)!, ViewAccountInfo);
         OnTimer += this.OnUpdatePlayerOnline;
-        On.OTAPI.Hooks.MessageBuffer.InvokeGetData += this.MessageBuffer_InvokeGetData;
-        IL.Terraria.MessageBuffer.GetData += this.MessageBuffer_GetData;
-        IL.Terraria.Projectile.AI_067_FreakingPirates_HitIntention += this.Projectile_AI_067_FreakingPirates_HitIntention;;
+        try
+        {
+            On.Terraria.NPC.Spawner.GetSpawnRate += this.Spawner_GetSpawnRate;
+            HookManager.Add(typeof(TSRestPlayer).GetConstructor([typeof(string), typeof(TShockAPI.Group)])!, RestPlayerCtor);
+            HookManager.Add(typeof(Commands).GetMethod("ViewAccountInfo", BindingFlags.NonPublic | BindingFlags.Static)!, ViewAccountInfo);
+            On.OTAPI.Hooks.MessageBuffer.InvokeGetData += this.MessageBuffer_InvokeGetData;
+            IL.Terraria.MessageBuffer.GetData += this.MessageBuffer_GetData;
+            IL.Terraria.Projectile.AI_067_FreakingPirates_HitIntention += this.Projectile_AI_067_FreakingPirates_HitIntention;
+            this.usingDetours = true;
+        }
+        catch (NotImplementedException)
+        {
+            // MonoMod有些平台不支持运行时挂钩(例如Linux ARM64)：刷怪率、聊天长度限制等依赖钩子的功能停用，其余功能正常
+            TShock.Log.ConsoleWarn(GetString("[ServerTools] 当前平台不支持MonoMod钩子，刷怪率、聊天长度限制等功能已停用。"));
+        }
         HandleCommandLine(Environment.GetCommandLineArgs());
     }
 
@@ -81,9 +100,13 @@ public partial class Plugin : LazyPlugin
             GetDataHandlers.KillMe.UnRegister(this.KillMe);
             GetDataHandlers.PlayerSpawn.UnRegister(this.OnPlayerSpawn);
             GetDataHandlers.PlayerUpdate.UnRegister(this.OnUpdate);
-            On.OTAPI.Hooks.MessageBuffer.InvokeGetData -= this.MessageBuffer_InvokeGetData;
-            On.Terraria.NPC.Spawner.GetSpawnRate -= this.Spawner_GetSpawnRate;
-            IL.Terraria.MessageBuffer.GetData -= this.MessageBuffer_GetData;
+            if (this.usingDetours)
+            {
+                On.OTAPI.Hooks.MessageBuffer.InvokeGetData -= this.MessageBuffer_InvokeGetData;
+                On.Terraria.NPC.Spawner.GetSpawnRate -= this.Spawner_GetSpawnRate;
+                IL.Terraria.MessageBuffer.GetData -= this.MessageBuffer_GetData;
+                IL.Terraria.Projectile.AI_067_FreakingPirates_HitIntention -= this.Projectile_AI_067_FreakingPirates_HitIntention;
+            }
             OnTimer -= this.OnUpdatePlayerOnline;
         }
         base.Dispose(disposing);
