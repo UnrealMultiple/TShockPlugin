@@ -36,7 +36,9 @@ public class PlayerGlyph : RecordBase<PlayerGlyph>
     private static Dictionary<string, int> Parse(string data)
     {
         if (string.IsNullOrWhiteSpace(data))
+        {
             return new Dictionary<string, int>(StringComparer.Ordinal);
+        }
 
         try
         {
@@ -86,7 +88,11 @@ public class PlayerGlyph : RecordBase<PlayerGlyph>
         while (e.MoveNext())
         {
             var s = e.GetTextElement();
-            if (string.IsNullOrWhiteSpace(s)) continue;
+            if (string.IsNullOrWhiteSpace(s))
+            {
+                continue;
+            }
+
             result.Add(s);
         }
         return result;

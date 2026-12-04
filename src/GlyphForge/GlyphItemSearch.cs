@@ -7,9 +7,7 @@ public static class GlyphItemSearch
 {
     private static bool NameMatches(Item item, string baseName)
     {
-        return item == null || item.IsAir
-            ? false
-            : string.Equals(Lang.GetItemNameValue(item.type), baseName, StringComparison.OrdinalIgnoreCase);
+        return item != null && !item.IsAir && string.Equals(Lang.GetItemNameValue(item.type), baseName, StringComparison.OrdinalIgnoreCase);
     }
 
     public static int CountItemsByName(TSPlayer player, string baseName)

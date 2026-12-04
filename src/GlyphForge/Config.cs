@@ -1,6 +1,5 @@
 ﻿using LazyAPI.Attributes;
 using LazyAPI.ConfigFiles;
-using System.Collections.Generic;
 
 namespace GlyphForge;
 
