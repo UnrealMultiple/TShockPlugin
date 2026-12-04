@@ -128,6 +128,7 @@
 | [FullHealthRespawn](./src/FullHealthRespawn/README.md) | 复活满血 |  |
 | [GenerateMap](./src/GenerateMap/README.md) | 生成地图 |  |
 | [GhostView](./src/GhostView/README.md) | 死亡后能在鬼魂状态下观战，重连不刷新复活cd |  |
+| [GlyphForge](./src/GlyphForge/README.md) | 将物品名拆解为单个汉字，玩家自由组合字灵铸造新武器的 TShock 插件。 |  |
 | [GolfRewards](./src/GolfRewards/README.md) | 高尔夫奖励 |  |
 | [GoodNight](./src/GoodNight/README.md) | 宵禁 |  |
 | [GroundCraft](./src/GroundCraft/README.md) | 把掉落物丢在一起自动合成，支持 JSON 配方、条件、精确匹配和螺旋动画 |  |
