@@ -3,6 +3,7 @@ using LazyAPI.ConfigFiles;
 
 namespace GlyphForge;
 
+[Config]
 public class Config : JsonConfigBase<Config>
 {
     protected override string Filename => "GlyphForge";
