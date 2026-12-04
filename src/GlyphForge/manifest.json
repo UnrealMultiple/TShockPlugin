@@ -1,0 +1,12 @@
+{
+  "HotReload": false,
+  "README.en-US": {
+    "Description": "A TShock plugin that splits item names into individual glyphs and lets players recombine them to forge new weapons."
+  },
+  "README.es-ES": {
+    "Description": "Un plugin de TShock que divide los nombres de los objetos en glifos y permite a los jugadores recombinarlos para forjar nuevas armas."
+  },
+  "README": {
+    "Description": "将物品名拆解为单个汉字，玩家自由组合字灵铸造新武器的 TShock 插件。"
+  }
+}

@@ -74,6 +74,7 @@
   <Project Path="src/Ezperm/Ezperm.csproj" />
   <Project Path="src/GenerateMap/GenerateMap.csproj" />
   <Project Path="src/GhostView/GhostView.csproj" />
+  <Project Path="src/GlyphForge/GlyphForge.csproj" Id="9a4e43ad-a1ae-4e6f-8761-cd210e604bd1" />
   <Project Path="src/GolfRewards/GolfRewards.csproj" />
   <Project Path="src/GoodNight/GoodNight.csproj" />
   <Project Path="src/GroundCraft/GroundCraft.csproj" />
