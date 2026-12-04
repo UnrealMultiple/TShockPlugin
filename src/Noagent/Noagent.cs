@@ -14,7 +14,7 @@ public class Noagent : LazyPlugin
     public override string Author => "[星迹]Jonesn，肝帝熙恩更新适配1449";
     public override string Description => GetString("禁止代理登录");
     public override string Name => System.Reflection.Assembly.GetExecutingAssembly().GetName().Name!;
-    public override Version Version => new Version(1, 0, 6, 0);
+    public override Version Version => new Version(1, 0, 7, 0);
 
     public Noagent(Main game)
         : base(game)
@@ -52,6 +52,10 @@ public class Noagent : LazyPlugin
                     : $"https://blackbox.ipinfo.app/lookup/{ipAddress}";
 
                 using var client = new HttpClient();
+                if (vpnDetection && !string.IsNullOrWhiteSpace(Config.Instance.VPNDetectionKey))
+                {
+                    client.DefaultRequestHeaders.Add("X-Api-Key", Config.Instance.VPNDetectionKey);
+                }
                 var response = await client.GetAsync(apiUrl);
                 response.EnsureSuccessStatusCode();
 
@@ -64,14 +68,21 @@ public class Noagent : LazyPlugin
             }
         }
 
-        // VPNDetection answers JSON; a VPN or Tor address maps to BlackBox's "Y"
+        // VPNDetection answers JSON; a VPN or Tor address maps to BlackBox's "Y".
+        // An answer without is_vpn is unknown, never clean: it fails the check, and the log names the key setting.
         private static string ParseVpnDetection(string json)
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            var flagged = (root.TryGetProperty("is_vpn", out var vpn) && vpn.ValueKind == JsonValueKind.True)
-                || (root.TryGetProperty("is_tor", out var tor) && tor.ValueKind == JsonValueKind.True);
-            return flagged ? "Y" : "N";
+            if (root.TryGetProperty("is_tor", out var tor) && tor.ValueKind == JsonValueKind.True)
+            {
+                return "Y";
+            }
+            if (!root.TryGetProperty("is_vpn", out var vpn) || (vpn.ValueKind != JsonValueKind.True && vpn.ValueKind != JsonValueKind.False))
+            {
+                throw new InvalidOperationException(GetString("VPNDetection 的回答没有 VPN 标记，请在配置项「VPNDetection密钥」中填写 VPNDetection 的免费密钥"));
+            }
+            return vpn.ValueKind == JsonValueKind.True ? "Y" : "N";
         }
     }
 
