@@ -135,7 +135,7 @@
 | [FullHealthRespawn](./src/FullHealthRespawn/README.md) | 0.0% | Restaurar salud completa al reaparecer |  |
 | [GenerateMap](./src/GenerateMap/README.md) | 0.0% | Generar mapas |  |
 | [GhostView](./src/GhostView/README.md) | 0.0% | espectar en modo fantasma tras la muerte, la reconexión no reinicia el tiempo de reaparición |  |
-| [GlyphForge](./src/GlyphForge/README.md) | 0.0% | Un plugin de TShock que divide los nombres de los objetos en glifos y permite a los jugadores recombinarlos para forjar nuevas armas. |  |
+| [GlyphForge](./src/GlyphForge/README.md) | 0.0% | Un plugin de TShock que divide los nombres de los objetos en glifos y permite a los jugadores recombinarlos para forjar nuevas armas. | [LazyAPI](./src/LazyAPI/README.md) [linq2db]() |
 | [GolfRewards](./src/GolfRewards/README.md) | 0.0% | Recompensas de golf |  |
 | [GoodNight](./src/GoodNight/README.md) | 0.0% | Toque de queda |  |
 | [GroundCraft](./src/GroundCraft/README.md) | 0.0% | 把掉落物丢在一起自动合成，支持 JSON 配方、条件、精确匹配和螺旋动画 |  |

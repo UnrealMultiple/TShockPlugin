@@ -132,7 +132,7 @@
 | [FullHealthRespawn](./src/FullHealthRespawn/README.md) | 0.0% | Restore full health on respawn |  |
 | [GenerateMap](./src/GenerateMap/README.en-US.md) | 11.1% | Generate map |  |
 | [GhostView](./src/GhostView/README.md) | 0.0% | spectate in ghost mode after death, reconnect does not reset respawn cooldown |  |
-| [GlyphForge](./src/GlyphForge/README.en-US.md) | 0.0% | A TShock plugin that splits item names into individual glyphs and lets players recombine them to forge new weapons. |  |
+| [GlyphForge](./src/GlyphForge/README.en-US.md) | 0.0% | A TShock plugin that splits item names into individual glyphs and lets players recombine them to forge new weapons. | [LazyAPI](./src/LazyAPI/README.en-US.md) [linq2db]() |
 | [GolfRewards](./src/GolfRewards/README.en-US.md) | 100.0% | Golf rewards |  |
 | [GoodNight](./src/GoodNight/README.md) | 4.9% | Curfew |  |
 | [GroundCraft](./src/GroundCraft/README.en-US.md) | 0.0% | Craft items by dropping ingredients together, with JSON recipes, conditions, exact matching and spiral animations |  |
