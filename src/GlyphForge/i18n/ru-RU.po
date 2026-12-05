@@ -1,0 +1,111 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: tshock-chinese-plugin\n"
+"POT-Creation-Date: 2026-12-04 16:17:13+0000\n"
+"PO-Revision-Date: 2026-12-05 05:55\n"
+"Last-Translator: \n"
+"Language-Team: Russian\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: GetText.NET Extractor\n"
+"Plural-Forms: nplurals=4; plural=((n%10==1 && n%100!=11) ? 0 : ((n%10 >= 2 && n%10 <=4 && (n%100 < 12 || n%100 > 14)) ? 1 : ((n%10 == 0 || (n%10 >= 5 && n%10 <=9)) || (n%100 >= 11 && n%100 <= 14)) ? 2 : 3));\n"
+"X-Crowdin-Project: tshock-chinese-plugin\n"
+"X-Crowdin-Project-ID: 751499\n"
+"X-Crowdin-Language: ru\n"
+"X-Crowdin-File: /master/src/GlyphForge/i18n/template.pot\n"
+"X-Crowdin-File-ID: 1683\n"
+"Language: ru_RU\n"
+
+#: ../../GFCommand.cs:71
+#, csharp-format
+msgid "「{0}」不是游戏内存在的武器"
+msgstr ""
+
+#: ../../GFCommand.cs:157
+msgid "/gf forge [武器名] 合成武器"
+msgstr ""
+
+#: ../../GFCommand.cs:159
+msgid "/gf help 查看帮助"
+msgstr ""
+
+#: ../../GFCommand.cs:158
+msgid "/gf query 查询字库"
+msgstr ""
+
+#: ../../GFCommand.cs:160
+msgid "/gf reset 清空所有玩家的字库（管理员权限）"
+msgstr ""
+
+#: ../../GFCommand.cs:156
+msgid "/gf split [物品名] [数量] 拆解物品为字灵"
+msgstr ""
+
+#: ../../GFCommand.cs:79
+#, csharp-format
+msgid "世界进度不足，无法合成「{0}」。需要：{1}"
+msgstr ""
+
+#: ../../GFCommand.cs:130
+msgid "字库为空，使用 /gf split 拆解物品获取字灵"
+msgstr ""
+
+#: ../../GFCommand.cs:135
+#, csharp-format
+msgid "字库共 {0} 字："
+msgstr ""
+
+#: ../../GFCommand.cs:96
+#, csharp-format
+msgid "字灵不足：{0}"
+msgstr ""
+
+#: ../../GFCommand.cs:149
+#, csharp-format
+msgid "已清空所有玩家的字库，共清除 {0} 条记录"
+msgstr ""
+
+#: ../../GFCommand.cs:102
+msgid "扣除字灵失败"
+msgstr ""
+
+#: ../../GFCommand.cs:45
+msgid "扣除物品失败"
+msgstr ""
+
+#: ../../GFCommand.cs:52
+#, csharp-format
+msgid "拆解「{0}」×{1} 成功，获得：{2} ×{3}"
+msgstr ""
+
+#: ../../Plugin.cs:12
+msgid "玩家可以把物品名称拆解为单个字符，再自由组合成新的武器名称，符合条件的组合会在工坊中铸造成对应武器。"
+msgstr ""
+
+#: ../../GFCommand.cs:32
+#, csharp-format
+msgid "背包中「{0}」数量不足（拥有 {1}，需要 {2}）"
+msgstr ""
+
+#: ../../GFCommand.cs:86
+msgid "该武器名无法拆解出字灵"
+msgstr ""
+
+#: ../../GFCommand.cs:39
+msgid "该物品名无法拆分"
+msgstr ""
+
+#: ../../GFCommand.cs:64
+msgid "请输入要合成的武器名，例如：/gf forge 铜短剑"
+msgstr ""
+
+#: ../../GFCommand.cs:25
+msgid "请输入要拆解的物品名称，例如：/gf split 铜短剑 1"
+msgstr ""
+
+#: ../../GFCommand.cs:108
+#, csharp-format
+msgid "铸造成功：{0}（消耗 {1}）"
+msgstr ""
+

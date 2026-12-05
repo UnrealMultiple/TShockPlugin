@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: tshock-chinese-plugin\n"
-"POT-Creation-Date: 2026-12-01 06:44:19+0000\n"
-"PO-Revision-Date: 2026-12-01 14:07\n"
+"POT-Creation-Date: 2026-12-05 01:45:01+0000\n"
+"PO-Revision-Date: 2026-12-05 05:55\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "MIME-Version: 1.0\n"
@@ -438,9 +438,9 @@ msgstr ""
 msgid "Player {0} not found"
 msgstr ""
 
+#: ../../Handlers/ItemListHandler.cs:21
 #: ../../Handlers/SquadDataHandler.cs:32
 #: ../../Handlers/PlayerInventoryHandler.cs:19
-#: ../../Handlers/ItemListHandler.cs:21
 msgid "Success"
 msgstr ""
 
