@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: tshock-chinese-plugin\n"
-"POT-Creation-Date: 2026-12-01 06:44:43+0000\n"
-"PO-Revision-Date: 2026-12-01 14:07\n"
+"POT-Creation-Date: 2026-12-05 01:45:23+0000\n"
+"PO-Revision-Date: 2026-12-05 05:55\n"
 "Last-Translator: \n"
 "Language-Team: English\n"
 "MIME-Version: 1.0\n"
@@ -17,26 +17,30 @@ msgstr ""
 "X-Crowdin-File-ID: 1482\n"
 "Language: en_US\n"
 
-#: ../../Noagent.cs:107
+#: ../../Noagent.cs:118
 #, csharp-format
 msgid "{0} IP无异常"
 msgstr "No exception for {0} IP"
 
-#: ../../Noagent.cs:85
+#: ../../Noagent.cs:96
 #, csharp-format
 msgid "{0} 使用内网或回环地址，跳过代理检测"
 msgstr "{0} uses intranet or loop addresses, skipping proxy detection"
 
-#: ../../Noagent.cs:103
+#: ../../Noagent.cs:83
+msgid "VPNDetection 的回答没有 VPN 标记，请在配置项「VPNDetection密钥」中填写 VPNDetection 的免费密钥"
+msgstr ""
+
+#: ../../Noagent.cs:114
 msgid "本服务禁止代理IP登录"
 msgstr "This server prohibits proxy IP login"
 
-#: ../../Noagent.cs:102
+#: ../../Noagent.cs:113
 #, csharp-format
 msgid "检测到{0}为代理，已踢出"
 msgstr "{0} Was detected as a proxy, kicked out"
 
-#: ../../Noagent.cs:112
+#: ../../Noagent.cs:123
 #, csharp-format
 msgid "检测玩家{0} IP时发生错误: {1}"
 msgstr "Error checking player{0} IP: {1}"
