@@ -97,9 +97,10 @@ public class DeathDrop : TerrariaPlugin
         {
             item = TShock.Utils.GetItemById(itemId);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // 配置里写了非法物品 ID 时直接跳过，不要让异常打断击杀事件
+            // 配置里写了非法物品 ID 时跳过，但要留下日志，否则运营分不清「ID 写错」和「其他查找失败」
+            TShock.Log.Error($"[DeathDrop] 获取物品 {itemId} 失败，已跳过该掉落：{ex.Message}");
             return;
         }
 
@@ -129,25 +130,26 @@ public class DeathDrop : TerrariaPlugin
 
     /// <summary>
     /// 配置里的最小值 / 最大值可能写反，这里做一次归一化，避免 Random.Next 抛异常。
+    /// high + 1 用 long 计算，否则边界值 int.MaxValue 会溢出成 int.MinValue。
     /// </summary>
     private static int RandomAmount(int min, int max)
     {
-        var low = Math.Min(min, max);
-        var high = Math.Max(min, max);
-        return RandomGenerator.Next(low, high + 1);
+        var low = Math.Max(1, Math.Min(min, max));
+        var high = Math.Max(low, Math.Max(min, max));
+        var exclusiveHigh = (long) high + 1;
+        if (exclusiveHigh > int.MaxValue)
+        {
+            exclusiveHigh = int.MaxValue;
+        }
+
+        return RandomGenerator.Next(low, (int) exclusiveHigh);
     }
 
     private int GetRandomItemIdFromGlobalConfig(Configuration config)
     {
         if (config.FullRandomDrops)
         {
-            int itemId;
-            do
-            {
-                itemId = RandomGenerator.Next(1, 5453);
-            } while (config.FullRandomExcludedItems is not null && config.FullRandomExcludedItems.Contains(itemId));
-
-            return itemId;
+            return GetRandomAllowedItemId(config.FullRandomExcludedItems);
         }
 
         // 检查CommonRandomDrops列表是否非空
@@ -164,20 +166,49 @@ public class DeathDrop : TerrariaPlugin
     {
         if (monster.FullRandomDrops)
         {
-            var itemId = RandomGenerator.Next(1, 5453);
-
-            while (monster.FullRandomExcludedItems is not null && monster.FullRandomExcludedItems.Contains(itemId))
-            {
-                itemId = RandomGenerator.Next(1, 5453);
-            }
-
-            return itemId;
+            return GetRandomAllowedItemId(monster.FullRandomExcludedItems);
         }
 
         if (monster.CommonRandomDrops is not null && monster.CommonRandomDrops.Count > 0)
         {
             var randomIndex = RandomGenerator.Next(monster.CommonRandomDrops.Count);
             return monster.CommonRandomDrops[randomIndex];
+        }
+
+        return 0;
+    }
+
+    private const int MaxRandomItemId = 5452;
+
+    /// <summary>
+    /// 从 1 ~ 5452 里随机挑一个没被排除的物品 ID。
+    /// 如果排除列表覆盖了全部 ID，原来的 do/while 会永远抽不到可用 ID，
+    /// 把 NPC 死亡处理卡死；这里先随机试若干次，再线性兜底，全排除时返回 0。
+    /// </summary>
+    private static int GetRandomAllowedItemId(IList<int>? excluded)
+    {
+        if (excluded is null || excluded.Count == 0)
+        {
+            return RandomGenerator.Next(1, MaxRandomItemId + 1);
+        }
+
+        for (var attempt = 0; attempt < 64; attempt++)
+        {
+            var itemId = RandomGenerator.Next(1, MaxRandomItemId + 1);
+            if (!excluded.Contains(itemId))
+            {
+                return itemId;
+            }
+        }
+
+        var start = RandomGenerator.Next(1, MaxRandomItemId + 1);
+        for (var offset = 0; offset < MaxRandomItemId; offset++)
+        {
+            var itemId = ((start - 1 + offset) % MaxRandomItemId) + 1;
+            if (!excluded.Contains(itemId))
+            {
+                return itemId;
+            }
         }
 
         return 0;

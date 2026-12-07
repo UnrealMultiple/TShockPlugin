@@ -46,6 +46,9 @@
 - 修复「掉落概率」的边界：原实现 Next(100) <= probability 会让 0% 也有 1% 掉率，现在 0 必不掉、100 必掉
 - 随机数量最小/最大值写反时不再抛 ArgumentOutOfRangeException
 - 增加物品 ID、怪物配置、排除列表为空时的判空保护，非法物品 ID 不再打断击杀事件
+- 修复「完全随机掉落」排除列表覆盖 1~5452 全部 ID 时无限抽随机数、把 NPC 死亡处理卡死的问题
+- 修复掉落数量边界为 int.MaxValue 时 high + 1 溢出导致 ArgumentOutOfRangeException 的问题
+- 物品 ID 查不到时写一条错误日志，便于区分配置写错与其它查找失败
 
 ### v1.0.3.1 
 - i18n预备
