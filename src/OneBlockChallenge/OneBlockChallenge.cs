@@ -83,6 +83,13 @@ public class OneBlockChallenge : TerrariaPlugin
         Config = Configuration.Read();
         SyncBossDefeated();
         UpdateRandomTilePool();
+
+        // 世界已经加载完再启用插件时，补上出生点那一格。
+        if (Main.worldID != 0 && !Main.tile[Main.spawnTileX, Main.spawnTileY].active())
+        {
+            PlaceRandomBlock();
+        }
+
         e.Player?.SendSuccessMessage("[OneBlockChallenge] 重新加载配置完毕。");
         Config.Write();
     }
