@@ -1,4 +1,5 @@
 using Terraria;
+using Terraria.ID;
 using TerrariaApi.Server;
 using TShockAPI;
 using TShockAPI.Hooks;
@@ -92,19 +93,14 @@ public class DeathDrop : TerrariaPlugin
 
     private static void DropItem(NPC npc, int itemId, int stack, TSPlayer? player)
     {
-        Item? item;
-        try
+        // GetItemById 内部就是 new Item().netDefaults(id)，非法 ID 只会得到 type 0，不会抛异常，不需要 try/catch
+        if (itemId <= 0 || itemId >= ItemID.Count || stack <= 0)
         {
-            item = TShock.Utils.GetItemById(itemId);
-        }
-        catch (Exception ex)
-        {
-            // 配置里写了非法物品 ID 时跳过，但要留下日志，否则运营分不清「ID 写错」和「其他查找失败」
-            TShock.Log.Error($"[DeathDrop] 获取物品 {itemId} 失败，已跳过该掉落：{ex.Message}");
             return;
         }
 
-        if (item is null || item.type <= 0 || stack <= 0)
+        var item = TShock.Utils.GetItemById(itemId);
+        if (item.type <= 0)
         {
             return;
         }
