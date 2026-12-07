@@ -40,7 +40,7 @@ public class Configuration
             var configuration = new Configuration();
             configuration.InitializeBossPresets();
             configuration.Write();
-            TShock.Log.ConsoleError("[OneBlockChallenge] 未找配置文件，已新建预设");
+            TShock.Log.ConsoleInfo("[OneBlockChallenge] 未找配置文件，已新建预设");
             return configuration;
         }
 

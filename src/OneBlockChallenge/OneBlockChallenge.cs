@@ -66,7 +66,7 @@ public class OneBlockChallenge : TerrariaPlugin
             ServerApi.Hooks.GamePostInitialize.Deregister(this, OnWorldLoad);
             ServerApi.Hooks.NpcKilled.Deregister(this, OnNpcKilled);
             GetDataHandlers.TileEdit.UnRegister(OnTileEdit);
-            Commands.ChatCommands.RemoveAll(c => c.Names.Contains("obc"));
+            Commands.ChatCommands.RemoveAll(c => c.CommandDelegate == OBC);
         }
 
         base.Dispose(disposing);
