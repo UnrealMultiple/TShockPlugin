@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using TerrariaApi.Server;
 using TShockAPI;
@@ -81,13 +82,17 @@ public class OneBlockChallenge : TerrariaPlugin
     private static void ReloadEvent(ReloadEventArgs e)
     {
         Config = Configuration.Read();
-        SyncBossDefeated();
-        UpdateRandomTilePool();
 
-        // 世界已经加载完再启用插件时，补上出生点那一格。
-        if (Main.worldID != 0 && !Main.tile[Main.spawnTileX, Main.spawnTileY].active())
+        if (Config.Enabled)
         {
-            PlaceRandomBlock();
+            SyncBossDefeated();
+            UpdateRandomTilePool();
+
+            // 世界已经加载完再启用插件时，补上出生点那一格。
+            if (Main.worldID != 0 && !Main.tile[Main.spawnTileX, Main.spawnTileY].active())
+            {
+                PlaceRandomBlock();
+            }
         }
 
         e.Player?.SendSuccessMessage("[OneBlockChallenge] 重新加载配置完毕。");
@@ -169,8 +174,8 @@ public class OneBlockChallenge : TerrariaPlugin
         {
             foreach (var tile in tiles)
             {
-                // 配置里手写错的值（负数、超过 ushort 上限）直接跳过，不要留到放置时抛异常。
-                if (tile >= 0 && tile <= ushort.MaxValue)
+                // 配置里手写错的值（0、负数、超出图格总数）直接跳过，不要留到放置时放不出方块。
+                if (tile > 0 && tile < TileID.Count)
                 {
                     RandomTilePool.Add(tile);
                 }
@@ -201,8 +206,24 @@ public class OneBlockChallenge : TerrariaPlugin
     private static void PlaceRandomBlock()
     {
         WorldGen.KillTile(Main.spawnTileX, Main.spawnTileY);
-        var tileType = GetRandomTileType();
-        WorldGen.PlaceTile(Main.spawnTileX, Main.spawnTileY, tileType, false, true, -1, 0);
+
+        // 池里的图格可能因为版本差异已经不存在：放不下就再抽几次，实在不行兜底放泥土，避免出生点留一个洞。
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var tileType = GetRandomTileType();
+            if (tileType == 0)
+            {
+                break;
+            }
+
+            if (WorldGen.PlaceTile(Main.spawnTileX, Main.spawnTileY, tileType, false, true, -1, 0))
+            {
+                NetMessage.SendTileSquare(-1, Main.spawnTileX, Main.spawnTileY, TileChangeType.None);
+                return;
+            }
+        }
+
+        WorldGen.PlaceTile(Main.spawnTileX, Main.spawnTileY, TileID.Dirt, false, true, -1, 0);
         NetMessage.SendTileSquare(-1, Main.spawnTileX, Main.spawnTileY, TileChangeType.None);
     }
 
@@ -275,7 +296,33 @@ public class OneBlockChallenge : TerrariaPlugin
         args.Player.SendSuccessMessage("你手动在出生点位置放置了一次方块！");
     }
 
+    private bool mapGenerating;
+
     private void CreateMap(CommandArgs args)
+    {
+        if (mapGenerating)
+        {
+            args.Player.SendErrorMessage("地图正在生成中，请等待上一次生成完成。");
+            return;
+        }
+
+        mapGenerating = true;
+        try
+        {
+            CreateMapCore(args);
+        }
+        catch (Exception ex)
+        {
+            TShock.Log.ConsoleError($"[OneBlockChallenge] 地图生成中断，世界可能处于部分清空状态：{ex}");
+            TShock.Utils.Broadcast("[OneBlockChallenge] 地图生成中断，请检查服务器日志。", new Color(255, 0, 0));
+        }
+        finally
+        {
+            mapGenerating = false;
+        }
+    }
+
+    private void CreateMapCore(CommandArgs args)
     {
         if (Main.maxTilesX <= 200 || Main.maxTilesY <= 200)
         {
@@ -307,6 +354,20 @@ public class OneBlockChallenge : TerrariaPlugin
                 }
             }
         }
+
+        // ClearEverything 只清图格数据；箱子、告示牌、图格实体是单独存的，这里一并清掉，避免留下孤立对象。
+        for (var i = 0; i < Main.chest.Length; i++)
+        {
+            Main.chest[i] = null;
+        }
+
+        for (var i = 0; i < Main.sign.Length; i++)
+        {
+            Main.sign[i] = null;
+        }
+
+        TileEntity.ByID.Clear();
+        TileEntity.ByPosition.Clear();
 
         if (Config.MapRandomPlace)
         {
@@ -405,6 +466,11 @@ public class OneBlockChallenge : TerrariaPlugin
 
     private void OnNpcKilled(NpcKilledEventArgs args)
     {
+        if (!Config.Enabled)
+        {
+            return;
+        }
+
         // 用 NPC 类型查配置键，而不是 Lang.GetNPCNameValue：服务端语言不是中文时拿到的名字对不上中文配置键。
         var bossKey = BossKey(args.npc.type);
         if (bossKey == null || !Config.BossDefeated.TryGetValue(bossKey, out var defeated))
