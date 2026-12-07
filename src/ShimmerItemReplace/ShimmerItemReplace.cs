@@ -60,34 +60,26 @@ public class ShimmerItemReplace : TerrariaPlugin
 	public ShimmerItemReplace(Main game)
 		: base(game)
 	{
-		try
+		if (!Directory.Exists(TShock.SavePath))
 		{
-			if (!Directory.Exists(TShock.SavePath))
-			{
-				Directory.CreateDirectory(TShock.SavePath);
-			}
-			if (!File.Exists(Config.path))
-			{
-				File.WriteAllText(Config.path, JsonConvert.SerializeObject(new Config(), Formatting.Indented));
-			}
-			LoadConfig();
-			if (config == null)
-			{
-				TSPlayer.Server.SendErrorMessage("配置文件转换失败");
-				return;
-			}
-			if (config.AddToReload)
-			{
-				AddToReload = true;
-				GeneralHooks.ReloadEvent += ReloadConfig;
-			}
-			Command = new Command(config.CommandPermission, new CommandDelegate(Cmd), config.CommandNames);
+			Directory.CreateDirectory(TShock.SavePath);
 		}
-		catch (Exception ex)
+		if (!File.Exists(Config.path))
 		{
-			TShock.Log.Error(ex.ToString());
-			Console.WriteLine(ex.ToString());
+			File.WriteAllText(Config.path, JsonConvert.SerializeObject(new Config(), Formatting.Indented));
 		}
+		LoadConfig();
+		if (config == null)
+		{
+			TSPlayer.Server.SendErrorMessage("配置文件转换失败");
+			return;
+		}
+		if (config.AddToReload)
+		{
+			AddToReload = true;
+			GeneralHooks.ReloadEvent += ReloadConfig;
+		}
+		Command = new Command(config.CommandPermission, new CommandDelegate(Cmd), config.CommandNames);
 	}
 
 	public override void Initialize()
@@ -128,7 +120,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 		Assembly monoMod = FindMonoModRuntimeDetour();
 		if (monoMod == null)
 		{
-			TShock.Log.ConsoleError("[ShimmerItemReplace] 未找到 MonoMod.RuntimeDetour.dll，进度门槛（CanShimmer 钩子）将不会生效；请确认 TShock 自带的 MonoMod 系列 dll 在 ServerPlugins 里。");
+			TShock.Log.ConsoleInfo("[ShimmerItemReplace] 未找到 MonoMod.RuntimeDetour.dll，进度门槛（CanShimmer 钩子）将不会生效；请确认 TShock 自带的 MonoMod 系列 dll 在 ServerPlugins 里。");
 			return;
 		}
 		Type hookType = monoMod.GetType("MonoMod.RuntimeDetour.Hook", false);
@@ -149,7 +141,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 		}
 		if (ctor == null)
 		{
-			TShock.Log.ConsoleError("[ShimmerItemReplace] MonoMod.RuntimeDetour 版本不兼容（找不到 Hook(MethodBase, MethodInfo) 构造函数），进度门槛将不会生效。");
+			TShock.Log.ConsoleInfo("[ShimmerItemReplace] MonoMod.RuntimeDetour 版本不兼容（找不到 Hook(MethodBase, MethodInfo) 构造函数），进度门槛将不会生效。");
 			return;
 		}
 		ParameterInfo[] ctorParameters = ctor.GetParameters();
@@ -179,24 +171,10 @@ public class ShimmerItemReplace : TerrariaPlugin
 			string path = Path.Combine(baseDir, "MonoMod.RuntimeDetour.dll");
 			if (File.Exists(path))
 			{
-				try
-				{
-					return Assembly.LoadFrom(path);
-				}
-				catch (Exception ex)
-				{
-					TShock.Log.Warn("[ShimmerItemReplace] 加载 MonoMod.RuntimeDetour.dll 失败:" + ex.Message);
-				}
+				return Assembly.LoadFrom(path);
 			}
 		}
-		try
-		{
-			return Assembly.Load("MonoMod.RuntimeDetour");
-		}
-		catch
-		{
-			return null;
-		}
+		return null;
 	}
 
 	protected override void Dispose(bool disposing)
@@ -204,14 +182,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 		if (disposing)
 		{
 			// 卸载 / 热重载前先把本插件做过的改动还原，避免地图继续使用被改过的配方与微光表
-			try
-			{
-				Reset(null);
-			}
-			catch (Exception ex)
-			{
-				TShock.Log.Error(ex.ToString());
-			}
+			Reset(null);
 			ServerApi.Hooks.GamePostInitialize.Deregister(this, OnGamePostInitialize);
 			if (Command != null)
 			{
@@ -258,34 +229,26 @@ public class ShimmerItemReplace : TerrariaPlugin
 	private static void Load(TSPlayer ply, bool detailed = false)
 	{
 		ply ??= TSPlayer.Server;
-		try
+		if (config == null)
 		{
-			if (config == null)
-			{
-				ply.SendErrorMessage("配置文件转换失败");
-				return;
-			}
-			if (!ValidateConfig(out string error))
-			{
-				ply.SendErrorMessage("配置有误，未应用任何修改:{0}", new object[1] { error });
-				return;
-			}
-			if (Recipe.numRecipes <= 0)
-			{
-				ply.SendInfoMessage("配方表尚未初始化，世界加载后会自动应用");
-				return;
-			}
-			ApplyTransforms(ply, detailed);
-			ApplyRecipes(ply, detailed);
-			applied = true;
-			ply.SendInfoMessage("加载完成");
-			ply.SendInfoMessage("当前配方数:{0}", new object[1] { Recipe.numRecipes - 1 });
+			ply.SendErrorMessage("配置文件转换失败");
+			return;
 		}
-		catch (Exception ex)
+		if (!ValidateConfig(out string error))
 		{
-			ply.SendErrorMessage(ex.ToString());
-			TShock.Log.Error(ex.ToString());
+			ply.SendErrorMessage("配置有误，未应用任何修改:{0}", new object[1] { error });
+			return;
 		}
+		if (Recipe.numRecipes <= 0)
+		{
+			ply.SendInfoMessage("配方表尚未初始化，世界加载后会自动应用");
+			return;
+		}
+		ApplyTransforms(ply, detailed);
+		ApplyRecipes(ply, detailed);
+		applied = true;
+		ply.SendInfoMessage("加载完成");
+		ply.SendInfoMessage("当前配方数:{0}", new object[1] { Recipe.numRecipes - 1 });
 	}
 
 	/// <summary>
