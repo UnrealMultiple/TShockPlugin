@@ -156,6 +156,7 @@
 | [NormalDropsBags](./src/NormalDropsBags/README.md) | 普通难度宝藏袋 |  |
 | [NoteWall](./src/NoteWall/README.md) | 留言墙 | [LazyAPI](./src/LazyAPI/README.md) [linq2db]() |
 | [NurseHeal](./src/NurseHeal/README.md) | 护士治疗 |  |
+| [OneBlockChallenge](./src/OneBlockChallenge/README.md) | 单方块挑战：出生点随机换方块，按 BOSS 进度解锁 |  |
 | [OnlineGiftPackage](./src/OnlineGiftPackage/README.md) | 在线礼包 |  |
 | [PacketsStop](./src/PacketsStop/README.md) | 数据包拦截 |  |
 | [PermaBuff](./src/PermaBuff/README.md) | 永久 Buff |  |

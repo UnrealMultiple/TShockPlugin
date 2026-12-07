@@ -102,6 +102,7 @@
   <Project Path="src/NormalDropsBags/NormalDropsBags.csproj" />
   <Project Path="src/NoteWall/NoteWall.csproj" />
   <Project Path="src/NurseHeal/NurseHeal.csproj" />
+  <Project Path="src/OneBlockChallenge/OneBlockChallenge.csproj" />
   <Project Path="src/OnlineGiftPackage/OnlineGiftPackage.csproj" />
   <Project Path="src/PacketsStop/PacketsStop.csproj" />
   <Project Path="src/PermaBuff/PermaBuff.csproj" />
