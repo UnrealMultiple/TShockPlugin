@@ -140,9 +140,10 @@ internal class Config
 	{
 		if (!File.Exists(path))
 		{
+			// 用同一个实例写完再返回，保证写进文件的就是内存里正在用的这份配置
 			Config config = new Config();
 			config.SetDefault();
-			new Config().Write();
+			config.Write();
 			return config;
 		}
 		return JsonConvert.DeserializeObject<Config>(File.ReadAllText(path));
