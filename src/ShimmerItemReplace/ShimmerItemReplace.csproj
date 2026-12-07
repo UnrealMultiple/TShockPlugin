@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<Import Project="..\..\template.targets" />
+
+	<PropertyGroup>
+		<!-- 原插件按「可空关闭」编写，迁移时保持原有语义 -->
+		<Nullable>disable</Nullable>
+		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+	</PropertyGroup>
+
+</Project>

@@ -134,6 +134,7 @@
   <Project Path="src/Sandstorm/Sandstorm.csproj" />
   <Project Path="src/ServerTools/ServerTools.csproj" />
   <Project Path="src/SessionSentinel/SessionSentinel.csproj" />
+  <Project Path="src/ShimmerItemReplace/ShimmerItemReplace.csproj" />
   <Project Path="src/ShortCommand/ShortCommand.csproj" />
   <Project Path="src/ShowArmors/ShowArmors.csproj" />
   <Project Path="src/SignInSign/SignInSign.csproj" />
