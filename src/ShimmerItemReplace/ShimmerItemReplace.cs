@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using MonoMod.RuntimeDetour;
 using Newtonsoft.Json;
 using TShockAPI;
 using TShockAPI.Hooks;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
+using Terraria.Localization;
 using TerrariaApi.Server;
 
 namespace ShimmerItemReplace;
@@ -18,7 +18,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 {
 	internal static Config config = new Config();
 
-	private Hook canShimmerHook;
+	private object canShimmerHook;
 
 	internal class RecipeBackup
 	{
@@ -43,7 +43,6 @@ public class ShimmerItemReplace : TerrariaPlugin
 
 	internal static Func<bool>[] CanShimmerFuncs = new Func<bool>[ItemID.Count];
 
-
 	private bool AddToReload;
 
 	private Command Command;
@@ -65,7 +64,20 @@ public class ShimmerItemReplace : TerrariaPlugin
 
 	public override void Initialize()
 	{
+		if (!Directory.Exists(TShock.SavePath))
+		{
+			Directory.CreateDirectory(TShock.SavePath);
+		}
+		if (!File.Exists(Config.path))
+		{
+			File.WriteAllText(Config.path, JsonConvert.SerializeObject(new Config(), Formatting.Indented));
+		}
 		LoadConfig();
+		if (config == null)
+		{
+			TShock.Log.ConsoleError("[ShimmerItemReplace] 配置文件转换失败，插件不会生效");
+			return;
+		}
 		if (config.AddToReload)
 		{
 			AddToReload = true;
@@ -73,13 +85,50 @@ public class ShimmerItemReplace : TerrariaPlugin
 		}
 		Command = new Command(config.CommandPermission, new CommandDelegate(Cmd), config.CommandNames);
 		Commands.ChatCommands.Add(Command);
-		MethodInfo method = typeof(Item).GetMethod("CanShimmer", Type.EmptyTypes);
-		if (method == null)
-		{
-			throw new InvalidOperationException("Cannot find Item.CanShimmer method");
-		}
-		canShimmerHook = new Hook(method, typeof(ShimmerItemReplace).GetMethod("CanShimmer", BindingFlags.Static | BindingFlags.Public));
+		InstallHook();
 		ServerApi.Hooks.GamePostInitialize.Register(this, OnGamePostInitialize);
+	}
+
+	/// <summary>
+	/// 通过反射装载 MonoMod 的 Hook，而不是直接引用程序集：
+	/// 不同 TShock 整合包自带的 MonoMod.RuntimeDetour 版本号可能不同，编译期绑定版本会导致启动时 FileNotFoundException。
+	/// 装载失败（例如运行平台不支持 detour）时只禁用「进度门槛」，不影响插件其它功能。
+	/// </summary>
+	private void InstallHook()
+	{
+		MethodInfo fromMethod = typeof(Item).GetMethod("CanShimmer", Type.EmptyTypes);
+		MethodInfo toMethod = typeof(ShimmerItemReplace).GetMethod("CanShimmer", BindingFlags.Static | BindingFlags.Public);
+		Type hookType = Assembly.Load("MonoMod.RuntimeDetour").GetType("MonoMod.RuntimeDetour.Hook", true);
+		ConstructorInfo ctor = null;
+		foreach (ConstructorInfo candidate in hookType.GetConstructors())
+		{
+			ParameterInfo[] parameters = candidate.GetParameters();
+			// Hook 的主要构造函数是 (MethodBase source, MethodInfo target[, bool applyByDefault | DetourConfig? config])，
+			// 参数越少越简单，优先选 (MethodBase, MethodInfo) 这个最短重载
+			if (parameters.Length >= 2 && parameters[0].ParameterType == typeof(MethodBase) && parameters[1].ParameterType == typeof(MethodInfo))
+			{
+				if (ctor == null || parameters.Length < ctor.GetParameters().Length)
+				{
+					ctor = candidate;
+				}
+			}
+		}
+		object[] ctorArgs = new object[ctor.GetParameters().Length];
+		ctorArgs[0] = fromMethod;
+		ctorArgs[1] = toMethod;
+		for (int i = 2; i < ctorArgs.Length; i++)
+		{
+			ctorArgs[i] = Type.Missing;
+		}
+		try
+		{
+			canShimmerHook = ctor.Invoke(ctorArgs);
+			TShock.Log.ConsoleInfo("[ShimmerItemReplace] CanShimmer 钩子已装载");
+		}
+		catch (Exception ex)
+		{
+			TShock.Log.ConsoleError("[ShimmerItemReplace] CanShimmer 钩子装载失败，进度门槛不会生效: " + (ex.InnerException ?? ex).Message);
+		}
 	}
 
 	private void OnGamePostInitialize(EventArgs args)
@@ -102,8 +151,15 @@ public class ShimmerItemReplace : TerrariaPlugin
 			// 卸载 / 热重载前先把本插件做过的改动还原，避免地图继续使用被改过的配方与微光表
 			Reset(null);
 			ServerApi.Hooks.GamePostInitialize.Deregister(this, OnGamePostInitialize);
-			Commands.ChatCommands.Remove(Command);
-			canShimmerHook?.Dispose();
+			if (Command != null)
+			{
+				Commands.ChatCommands.Remove(Command);
+			}
+			if (canShimmerHook is IDisposable hookDisposable)
+			{
+				hookDisposable.Dispose();
+			}
+			canShimmerHook = null;
 			if (AddToReload)
 			{
 				GeneralHooks.ReloadEvent -= ReloadConfig;
@@ -140,26 +196,34 @@ public class ShimmerItemReplace : TerrariaPlugin
 	private static void Load(TSPlayer ply, bool detailed = false)
 	{
 		ply ??= TSPlayer.Server;
-		if (config == null)
+		try
 		{
-			ply.SendErrorMessage("配置文件转换失败");
-			return;
+			if (config == null)
+			{
+				ply.SendErrorMessage("配置文件转换失败");
+				return;
+			}
+			if (!ValidateConfig(out string error))
+			{
+				ply.SendErrorMessage("配置有误，未应用任何修改:{0}", new object[1] { error });
+				return;
+			}
+			if (Recipe.numRecipes <= 0)
+			{
+				ply.SendInfoMessage("配方表尚未初始化，世界加载后会自动应用");
+				return;
+			}
+			ApplyTransforms(ply, detailed);
+			ApplyRecipes(ply, detailed);
+			applied = true;
+			ply.SendInfoMessage("加载完成");
+			ply.SendInfoMessage("当前配方数:{0}", new object[1] { Recipe.numRecipes - 1 });
 		}
-		if (!ValidateConfig(out string error))
+		catch (Exception ex)
 		{
-			ply.SendErrorMessage("配置有误，未应用任何修改:{0}", new object[1] { error });
-			return;
+			ply.SendErrorMessage(ex.ToString());
+			TShock.Log.Error(ex.ToString());
 		}
-		if (Recipe.numRecipes <= 0)
-		{
-			ply.SendInfoMessage("配方表尚未初始化，世界加载后会自动应用");
-			return;
-		}
-		ApplyTransforms(ply, detailed);
-		ApplyRecipes(ply, detailed);
-		applied = true;
-		ply.SendInfoMessage("加载完成");
-		ply.SendInfoMessage("当前配方数:{0}", new object[1] { Recipe.numRecipes - 1 });
 	}
 
 	/// <summary>
@@ -235,8 +299,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 
 	private static void ApplyTransforms(TSPlayer ply, bool detailed)
 	{
-		TransformInfo[] replace = config.Replace;
-		foreach (TransformInfo transformInfo in replace)
+		foreach (TransformInfo transformInfo in config.Replace)
 		{
 			if (transformInfo == null)
 			{
@@ -281,7 +344,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 		Recipe.CreateRequiredItemQuickLookups();
 		Recipe.UpdateWhichItemsAreCrafted();
 		Recipe.UpdateMaterialFieldForAllRecipes();
-		// 配方变了必须刷新微光分解表，否则 /sirc reset / 再次 load 之前一直用旧索引
+		// 配方变了必须刷新微光分解表，否则再次 load 之前一直用旧索引
 		ShimmerTransforms.UpdateRecipeSets();
 	}
 
@@ -453,9 +516,10 @@ public class ShimmerItemReplace : TerrariaPlugin
 
 	private static void SendHelp(TSPlayer ply)
 	{
-		ply.SendInfoMessage("/{0} load [-d] 加载配置（-d 显示详细映射）", new object[1] { config.CommandNames[0] });
-		ply.SendInfoMessage("/{0} reset 还原为原版微光与配方", new object[1] { config.CommandNames[0] });
-		ply.SendInfoMessage("/{0} reload [-d] 重新读取配置文件并应用", new object[1] { config.CommandNames[0] });
+		string name = config.CommandNames[0];
+		ply.SendInfoMessage("/{0} load [-d] 加载配置（-d 显示详细映射）", new object[1] { name });
+		ply.SendInfoMessage("/{0} reset 还原为原版微光与配方", new object[1] { name });
+		ply.SendInfoMessage("/{0} reload [-d] 重新读取配置文件并应用", new object[1] { name });
 	}
 
 	public static bool CanShimmer(Item item)
@@ -488,8 +552,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 
 	private static void ShowMess()
 	{
-		TransformInfo[] replace = config.Replace;
-		foreach (TransformInfo transformInfo in replace)
+		foreach (TransformInfo transformInfo in config.Replace)
 		{
 			transformInfo.Text = string.Empty;
 			string value = (transformInfo.clear ? "并阻止原版转换" : "");
@@ -499,5 +562,4 @@ public class ShimmerItemReplace : TerrariaPlugin
 			}
 		}
 	}
-
 }
