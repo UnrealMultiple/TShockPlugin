@@ -156,7 +156,7 @@
 | [ModifyWeapons](./src/ModifyWeapons/README.en-US.md) | 100.0% | ModifyWeapons | [LazyAPI](./src/LazyAPI/README.en-US.md) |
 | [MonsterRegen](./src/MonsterRegen/README.md) | 100.0% | Monster progress regeneration |  |
 | [MusicPlayer](./src/MusicPlayer/README.en-US.md) | 42.1% | Simple music player |  |
-| [Noagent](./src/Noagent/README.en-US.md) | 100.0% | Prohibit proxy IP from entering | [LazyAPI](./src/LazyAPI/README.en-US.md) |
+| [Noagent](./src/Noagent/README.en-US.md) | 85.7% | Prohibit proxy IP from entering | [LazyAPI](./src/LazyAPI/README.en-US.md) |
 | [NormalDropsBags](./src/NormalDropsBags/README.en-US.md) | 100.0% | Drop treasure bags at normal difficulty |  |
 | [NoteWall](./src/NoteWall/README.en-US.md) | 100.0% | Players can leave and view notes here. | [LazyAPI](./src/LazyAPI/README.en-US.md) [linq2db]() |
 | [NurseHeal](./src/NurseHeal/README.md) | 0.0% | Nurse auto-heal |  |
