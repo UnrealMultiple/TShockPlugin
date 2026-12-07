@@ -1,4 +1,3 @@
-
 TShockPlugin 插件开发规范（AI 专用）
 适用仓库：https://github.com/UnrealMultiple/TShockPlugin
 适用对象：AI 在本仓库生成、修改或提交插件代码
@@ -87,9 +86,13 @@ OTAPI 为 Terraria 的几乎所有方法提供了以 On. 开头的 Hook。
 
 示例（参考 src/Platform）：
   Initialize 中：
+```csharp
       On.OTAPI.Hooks.MessageBuffer.InvokeGetData += OnGetData;
+```
   Dispose 中：
+```csharp
       On.OTAPI.Hooks.MessageBuffer.InvokeGetData -= OnGetData;
+```
 
 注册与注销必须成对出现，不得只注册不注销。
 
@@ -136,6 +139,7 @@ OTAPI 为 Terraria 的几乎所有方法提供了以 On. 开头的 Hook。
 GeneralHooks.ReloadEvent，不得自行编写重读指令。
 
 标准写法：
+```csharp
     public override void Initialize()
     {
         LoadConfig();
@@ -155,7 +159,7 @@ GeneralHooks.ReloadEvent，不得自行编写重读指令。
         }
         base.Dispose(disposing);
     }
-
+```
 参考 src/HouseRegion：Initialize 中使用
 GeneralHooks.ReloadEvent += (_) => RC();
 注销时必须取消订阅该事件。
@@ -198,6 +202,17 @@ Terraria 与 TShock 是单线程模型，通常不存在抢占线程问题。
 才使用异步或后台线程。
 纯 CPU 计算、游戏逻辑、内存数据读写不得引入多线程。
 
+7.6 状态机与异常处理
+--------------------------------------------------
+  - 尽量避免使用复杂的状态机。单一功能如需状态标识，使用简单枚举配合
+    switch 即可；不得为普通业务流程引入多层状态流转、状态迁移表或
+    独立状态机框架。
+  - 尽量少写 try 块。只在确实可能抛出异常且需要处理的边界使用 try，
+    例如外部 IO、网络请求、用户输入解析、第三方库调用。
+  - 禁止用 try/catch 吞掉异常、包裹大段业务逻辑，
+    或用 try/catch 代替正常的条件判断。
+  - 捕获异常时，至少要记录日志或给出可读的错误提示，不得空 catch。
+
 
 # 八、插件卸载必须完善
 
@@ -209,6 +224,7 @@ Dispose(bool disposing) 中必须清理本插件注册的所有资源，缺一�
   - 注销 PlayerHooks 等 TShock Hook。
 
 推荐用程序集过滤移除指令，避免逐个硬编码：
+```csharp
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -224,7 +240,7 @@ Dispose(bool disposing) 中必须清理本插件注册的所有资源，缺一�
         }
         base.Dispose(disposing);
     }
-
+```
 未在 Dispose 中注销的 Hook 会在插件卸载后继续持有引用，
 导致内存泄漏或热重载时重复触发。
 
@@ -326,3 +342,5 @@ Apple Silicon 上的虚拟机等）作为测试结果依据。
     为准，不得以 arm64 处理器环境作为依据；不得因 MonoMod 在 arm64
     下不支持而做无意义修复（如改反射、加平台特判、替换 Hook 方式等）。
     遇到此类现象应记录，并以支持环境下的测试结果调整代码。
+13. 尽量避免使用复杂状态机，尽量少写 try 块；
+    禁止用 try/catch 吞异常或包裹大段业务逻辑。
