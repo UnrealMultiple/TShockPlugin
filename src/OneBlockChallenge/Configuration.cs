@@ -28,26 +28,72 @@ public class Configuration
     [JsonProperty("广播设置", Order = 5)]
     public Dictionary<string, bool> Broadcast { get; set; } = new();
 
+    /// <summary>先写临时文件再原子替换，避免写到一半被打断把原配置截断成坏 JSON。</summary>
     public void Write()
     {
-        File.WriteAllText(FilePath, JsonConvert.SerializeObject(this, Formatting.Indented));
+        var json = JsonConvert.SerializeObject(this, Formatting.Indented);
+        var tempPath = FilePath + ".tmp";
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, FilePath, overwrite: true);
     }
 
     public static Configuration Read()
     {
         if (!File.Exists(FilePath))
         {
-            var configuration = new Configuration();
-            configuration.InitializeBossPresets();
-            configuration.Write();
-            TShock.Log.ConsoleInfo("[OneBlockChallenge] 未找配置文件，已新建预设");
-            return configuration;
+            return CreateDefault("未找配置文件，已新建预设");
         }
 
-        var json = File.ReadAllText(FilePath);
-        var loaded = JsonConvert.DeserializeObject<Configuration>(json) ?? new Configuration();
-        loaded.EnsureDefaults();
-        return loaded;
+        try
+        {
+            var json = File.ReadAllText(FilePath);
+            var loaded = JsonConvert.DeserializeObject<Configuration>(json);
+            if (loaded == null)
+            {
+                TShock.Log.ConsoleError("[OneBlockChallenge] 配置文件内容为空，已重建默认配置");
+                return CreateDefault(null);
+            }
+
+            loaded.EnsureDefaults();
+            return loaded;
+        }
+        catch (Exception ex)
+        {
+            // 配置文件被写坏时不要让插件启动失败：备份坏文件，然后用默认配置继续。
+            var backupPath = $"{FilePath}.bad-{DateTime.Now:yyyyMMddHHmmss}";
+            try
+            {
+                File.Move(FilePath, backupPath, overwrite: true);
+            }
+            catch (Exception moveEx)
+            {
+                TShock.Log.ConsoleError($"[OneBlockChallenge] 损坏的配置文件备份失败：{moveEx.Message}");
+            }
+
+            TShock.Log.ConsoleError($"[OneBlockChallenge] 配置文件读取失败，已备份到 {backupPath} 并重建默认配置：{ex.Message}");
+            return CreateDefault(null);
+        }
+    }
+
+    private static Configuration CreateDefault(string? message)
+    {
+        var configuration = new Configuration();
+        configuration.InitializeBossPresets();
+        try
+        {
+            configuration.Write();
+        }
+        catch (Exception ex)
+        {
+            TShock.Log.ConsoleError($"[OneBlockChallenge] 默认配置写入失败：{ex.Message}");
+        }
+
+        if (message != null)
+        {
+            TShock.Log.ConsoleInfo("[OneBlockChallenge] " + message);
+        }
+
+        return configuration;
     }
 
     /// <summary>补齐旧配置、手改配置里缺的键，不覆盖已有值。</summary>
