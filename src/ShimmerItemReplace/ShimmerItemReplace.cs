@@ -132,13 +132,36 @@ public class ShimmerItemReplace : TerrariaPlugin
 			return;
 		}
 		Type hookType = monoMod.GetType("MonoMod.RuntimeDetour.Hook", false);
-		ConstructorInfo ctor = hookType?.GetConstructor(new Type[2] { typeof(MethodBase), typeof(MethodBase) });
+		ConstructorInfo ctor = null;
+		if (hookType != null)
+		{
+			foreach (ConstructorInfo candidate in hookType.GetConstructors())
+			{
+				ParameterInfo[] parameters = candidate.GetParameters();
+				// Hook 的主要构造函数是 (MethodBase source, MethodInfo target[, bool applyByDefault|DetourConfig? config])，
+				// 不同 MonoMod 版本的参数个数不一样，这里按前两个参数的类型挑选。
+				if (parameters.Length >= 2 && parameters[0].ParameterType == typeof(MethodBase) && parameters[1].ParameterType == typeof(MethodInfo))
+				{
+					ctor = candidate;
+					break;
+				}
+			}
+		}
 		if (ctor == null)
 		{
-			TShock.Log.ConsoleError("[ShimmerItemReplace] MonoMod.RuntimeDetour 版本不兼容（找不到 Hook(MethodBase, MethodBase)），进度门槛将不会生效。");
+			TShock.Log.ConsoleError("[ShimmerItemReplace] MonoMod.RuntimeDetour 版本不兼容（找不到 Hook(MethodBase, MethodInfo) 构造函数），进度门槛将不会生效。");
 			return;
 		}
-		canShimmerHook = ctor.Invoke(new object[2] { fromMethod, toMethod });
+		ParameterInfo[] ctorParameters = ctor.GetParameters();
+		object[] ctorArgs = new object[ctorParameters.Length];
+		ctorArgs[0] = fromMethod;
+		ctorArgs[1] = toMethod;
+		for (int i = 2; i < ctorArgs.Length; i++)
+		{
+			ctorArgs[i] = Type.Missing;
+		}
+		canShimmerHook = ctor.Invoke(ctorArgs);
+		TShock.Log.ConsoleInfo("[ShimmerItemReplace] CanShimmer 钩子已装载（MonoMod " + monoMod.GetName().Version + "）");
 	}
 
 	private static Assembly FindMonoModRuntimeDetour()
