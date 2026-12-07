@@ -81,6 +81,7 @@ public class OneBlockChallenge : TerrariaPlugin
     private static void ReloadEvent(ReloadEventArgs e)
     {
         Config = Configuration.Read();
+        SyncBossDefeated();
         UpdateRandomTilePool();
         e.Player?.SendSuccessMessage("[OneBlockChallenge] 重新加载配置完毕。");
         Config.Write();
@@ -88,14 +89,38 @@ public class OneBlockChallenge : TerrariaPlugin
 
     private void OnWorldLoad(EventArgs args)
     {
+        LoadConfig();
+
         if (!Config.Enabled)
         {
             return;
         }
 
-        LoadConfig();
+        SyncBossDefeated();
         UpdateRandomTilePool();
         PlaceRandomBlock();
+    }
+
+    /// <summary>把世界里已经击败的 BOSS 同步回配置，避免重开服后图格池没解锁。</summary>
+    private static void SyncBossDefeated()
+    {
+        var changed = false;
+
+        foreach (var key in Config.BossDefeated.Keys.ToList())
+        {
+            if (key == "无限制" || Config.BossDefeated[key] || !CheckBossDowned(key))
+            {
+                continue;
+            }
+
+            Config.BossDefeated[key] = true;
+            changed = true;
+        }
+
+        if (changed && Config.Enabled)
+        {
+            Config.Write();
+        }
     }
 
     private void OnTileEdit(object? sender, GetDataHandlers.TileEditEventArgs args)
@@ -122,14 +147,26 @@ public class OneBlockChallenge : TerrariaPlugin
 
         if (Config.BossTile.TryGetValue("无限制", out var unlimited))
         {
-            RandomTilePool.AddRange(unlimited);
+            AddTiles(unlimited);
         }
 
         foreach (var boss in Config.BossDefeated)
         {
             if (boss.Value && Config.BossTile.TryGetValue(boss.Key, out var tiles))
             {
-                RandomTilePool.AddRange(tiles);
+                AddTiles(tiles);
+            }
+        }
+
+        static void AddTiles(IEnumerable<int> tiles)
+        {
+            foreach (var tile in tiles)
+            {
+                // 配置里手写错的值（负数、超过 ushort 上限）直接跳过，不要留到放置时抛异常。
+                if (tile >= 0 && tile <= ushort.MaxValue)
+                {
+                    RandomTilePool.Add(tile);
+                }
             }
         }
     }
@@ -141,8 +178,8 @@ public class OneBlockChallenge : TerrariaPlugin
             return 0;
         }
 
-        // 原版是 Next(Count - 1)，会少抽到最后一个。这里保留原行为，避免升级后随机分布变化。
-        var index = Random.Next(RandomTilePool.Count - 1);
+        // 原版是 Next(Count - 1)，最后一个图格永远抽不到，池里只有一个图格时还会抛异常；这里改成 Next(Count)。
+        var index = Random.Next(RandomTilePool.Count);
         var tileType = Convert.ToUInt16(RandomTilePool[index]);
 
         if (Config.Broadcast.TryGetValue("调试广播", out var debug) && debug)
@@ -178,6 +215,12 @@ public class OneBlockChallenge : TerrariaPlugin
                 ManualPlace(args);
                 break;
             case "create":
+                if (!Config.Enabled)
+                {
+                    args.Player.SendErrorMessage("插件当前未启用。");
+                    break;
+                }
+
                 if (args.Parameters.Count > 1 && args.Parameters[1].ToLower() == "yes")
                 {
                     CreateMap(args);
@@ -201,10 +244,23 @@ public class OneBlockChallenge : TerrariaPlugin
             return;
         }
 
-        if (args.Parameters.Count > 0 && int.TryParse(args.Parameters[0], out var tileType))
+        // Parameters[0] 是子指令 "place"，图格 ID 在 Parameters[1]。
+        if (args.Parameters.Count > 1)
         {
-            WorldGen.PlaceTile(Main.spawnTileX, Main.spawnTileY, tileType, false, true, -1, 0);
+            if (!int.TryParse(args.Parameters[1], out var tileType) || tileType < 0 || tileType > ushort.MaxValue)
+            {
+                args.Player.SendErrorMessage($"无效的图格 ID：{args.Parameters[1]}，应该是 0-{ushort.MaxValue} 的整数。");
+                return;
+            }
+
+            if (!WorldGen.PlaceTile(Main.spawnTileX, Main.spawnTileY, tileType, false, true, -1, 0))
+            {
+                args.Player.SendErrorMessage($"图格 {tileType} 无法放在出生点。");
+                return;
+            }
+
             NetMessage.SendTileSquare(-1, Main.spawnTileX, Main.spawnTileY, TileChangeType.None);
+            args.Player.SendSuccessMessage($"已在出生点放置图格 {tileType}。");
             return;
         }
 
@@ -219,6 +275,10 @@ public class OneBlockChallenge : TerrariaPlugin
             args.Player.SendErrorMessage("当前世界太小，无法生成单方块地图。");
             return;
         }
+
+        // 清图前先把随机池和结构位置重置，避免上一次生成留下的状态影响这一次。
+        UpdateRandomTilePool();
+        generatedStructures.Clear();
 
         var startTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
@@ -245,6 +305,7 @@ public class OneBlockChallenge : TerrariaPlugin
         {
             PlaceRandomBlock();
             WorldGen.PlaceTile(Main.spawnTileX, Main.spawnTileY + 1, TileID.LihzahrdBrick, false, true, -1, 0);
+            NetMessage.SendTileSquare(-1, Main.spawnTileX, Main.spawnTileY + 1, TileChangeType.None);
 
             CheckStructure(out var corruptAltarX, out var corruptAltarY, 100);
             CreateAltar(corruptAltarX, corruptAltarY, TileID.Ebonstone, TileID.DemonAltar, 0);
@@ -283,23 +344,25 @@ public class OneBlockChallenge : TerrariaPlugin
         else
         {
             // 固定坐标：全部挂在出生点周围。
-            var leftAltarX = Main.spawnTileX - 500;
-            var altarY = Main.spawnTileY;
-            var rightAltarX = Main.spawnTileX + 500;
-            var rightAltarY = Main.spawnTileY;
-            var lowerLeftX = Main.spawnTileX - 500;
-            var lowerLeftY = Main.spawnTileY + 500;
-            var hellforgeX = Main.spawnTileX;
-            var hellforgeY = Main.maxTilesY - 200;
-            var waterX = Main.spawnTileX;
-            var waterY = Main.spawnTileY + 200;
-            var lavaX = Main.spawnTileX;
-            var lavaY = Main.maxTilesY - 300;
-            var shimmerX = Main.spawnTileX + 500;
-            var shimmerY = Main.spawnTileY + 500;
+            // 坐标要夹在世界范围内：小世界或自定义尺寸下 spawnTileX ± 500 可能已经越界。
+            var leftAltarX = ClampX(Main.spawnTileX - 500);
+            var altarY = ClampY(Main.spawnTileY);
+            var rightAltarX = ClampX(Main.spawnTileX + 500);
+            var rightAltarY = ClampY(Main.spawnTileY);
+            var lowerLeftX = ClampX(Main.spawnTileX - 500);
+            var lowerLeftY = ClampY(Main.spawnTileY + 500);
+            var hellforgeX = ClampX(Main.spawnTileX);
+            var hellforgeY = ClampY(Main.maxTilesY - 200);
+            var waterX = ClampX(Main.spawnTileX);
+            var waterY = ClampY(Main.spawnTileY + 200);
+            var lavaX = ClampX(Main.spawnTileX);
+            var lavaY = ClampY(Main.maxTilesY - 300);
+            var shimmerX = ClampX(Main.spawnTileX + 500);
+            var shimmerY = ClampY(Main.spawnTileY + 500);
 
             PlaceRandomBlock();
             WorldGen.PlaceTile(Main.spawnTileX, Main.spawnTileY + 1, TileID.LihzahrdBrick, false, true, -1, 0);
+            NetMessage.SendTileSquare(-1, Main.spawnTileX, Main.spawnTileY + 1, TileChangeType.None);
 
             CreateAltar(leftAltarX, altarY, TileID.Ebonstone, TileID.DemonAltar, 0);
             CreateAltar(rightAltarX, rightAltarY, TileID.Crimstone, TileID.DemonAltar, 1);
@@ -497,6 +560,10 @@ public class OneBlockChallenge : TerrariaPlugin
             "日耀柱" => NPC.downedTowerSolar,
             "星尘柱" => NPC.downedTowerStardust,
             "星旋柱" => NPC.downedTowerVortex,
+            "无限制" => true,
+            "邪恶BOSS" => NPC.downedBoss2,
+            "一王" => NPC.downedMechBoss1 || NPC.downedMechBoss2 || NPC.downedMechBoss3,
+            "三王" => NPC.downedMechBoss1 && NPC.downedMechBoss2 && NPC.downedMechBoss3,
             _ => false
         };
     }
@@ -535,14 +602,18 @@ public class OneBlockChallenge : TerrariaPlugin
     /// <summary>在地图上随机挑一个不与已有结构、出生点冲突的位置。</summary>
     private void CheckStructure(out int structureX, out int structureY, int avoidRadius, bool isWater = false)
     {
+        // 最多试 1000 次，试不出来就退回出生点附近的固定位置，避免 while 一直转、命令卡死。
+        var attempts = 0;
         do
         {
             structureX = Random.Next(MinTileRangeX, MaxTileRangeX);
             structureY = Random.Next(MinTileRangeY, MaxTileRangeY);
+            attempts++;
         }
-        while (IsWithinRangeOfExistingStructures(structureX, structureY)
-               || (isWater && structureY > Main.spawnTileY)
-               || IsWithinSpawnRadius(structureX, structureY, avoidRadius));
+        while (attempts < 1000
+               && (IsWithinRangeOfExistingStructures(structureX, structureY)
+                   || (isWater && structureY > Main.spawnTileY)
+                   || IsWithinSpawnRadius(structureX, structureY, avoidRadius)));
 
         generatedStructures.Add(new Tuple<int, int>(structureX, structureY));
     }
@@ -559,6 +630,10 @@ public class OneBlockChallenge : TerrariaPlugin
 
         return false;
     }
+
+    private static int ClampX(int x) => Math.Clamp(x, 1, Main.maxTilesX - 2);
+
+    private static int ClampY(int y) => Math.Clamp(y, 1, Main.maxTilesY - 2);
 
     private static bool IsWithinSpawnRadius(int checkX, int checkY, int avoidRadius)
     {
