@@ -91,6 +91,8 @@
 - 修复 `分解配方表` 条数用错上限（`Recipe.maxRequirements` 是单条配方的材料上限）、
   以及配方变更后没有刷新微光分解表的问题
 - 支持 `需要工作台` 字段；默认权限改为文档中的 `sirc.admin`；补充 `/sirc help`
+- 不再直接引用 MonoMod.RuntimeDetour，改为反射装载：不同 TShock 自带的 MonoMod 版本不一致时不会再在启动阶段报
+  `FileNotFoundException: MonoMod.RuntimeDetour, Version=...`；找不到或版本不兼容时只禁用进度门槛，插件其余功能照常工作。
 
 ## 反馈
 - 优先发 issues -> 共同维护的插件库：https://github.com/UnrealMultiple/TShockPlugin

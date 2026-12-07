@@ -6,7 +6,6 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Versioning;
-using MonoMod.RuntimeDetour;
 using Newtonsoft.Json;
 using TShockAPI;
 using TShockAPI.Hooks;
@@ -326,7 +325,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 {
 	internal static Config config = new Config();
 
-	private Hook canShimmerHook;
+	private object canShimmerHook;
 
 	internal class RecipeBackup
 	{
@@ -439,12 +438,7 @@ public class ShimmerItemReplace : TerrariaPlugin
 	{
 		Command ??= new Command("sirc.admin", new CommandDelegate(Cmd), new string[1] { "sirc" });
 		Commands.ChatCommands.Add(Command);
-		MethodInfo method = typeof(Item).GetMethod("CanShimmer", Type.EmptyTypes);
-		if (method == null)
-		{
-			throw new InvalidOperationException("Cannot find Item.CanShimmer method");
-		}
-		canShimmerHook = new Hook(method, typeof(ShimmerItemReplace).GetMethod("CanShimmer", BindingFlags.Static | BindingFlags.Public));
+		InstallHook();
 		ServerApi.Hooks.GamePostInitialize.Register(this, OnGamePostInitialize);
 	}
 
@@ -458,6 +452,71 @@ public class ShimmerItemReplace : TerrariaPlugin
 			{
 				Load(TSPlayer.Server, false);
 			}
+		}
+	}
+
+	/// <summary>
+	/// 用反射去装载 MonoMod.RuntimeDetour 的 Hook。
+	/// 不能直接引用该程序集：不同 TShock 版本自带的 MonoMod.RuntimeDetour 程序集版本号不同，
+	/// 直接引用会在启动时抛 FileNotFoundException（Could not load file or assembly 'MonoMod.RuntimeDetour, Version=...'）。
+	/// </summary>
+	private void InstallHook()
+	{
+		MethodInfo fromMethod = typeof(Item).GetMethod("CanShimmer", Type.EmptyTypes);
+		if (fromMethod == null)
+		{
+			throw new InvalidOperationException("Cannot find Item.CanShimmer method");
+		}
+		MethodInfo toMethod = typeof(ShimmerItemReplace).GetMethod("CanShimmer", BindingFlags.Static | BindingFlags.Public);
+
+		Assembly monoMod = FindMonoModRuntimeDetour();
+		if (monoMod == null)
+		{
+			TShock.Log.ConsoleError("[ShimmerItemReplace] 未找到 MonoMod.RuntimeDetour.dll，进度门槛（CanShimmer 钩子）将不会生效；请确认 TShock 自带的 MonoMod 系列 dll 在 ServerPlugins 里。");
+			return;
+		}
+		Type hookType = monoMod.GetType("MonoMod.RuntimeDetour.Hook", false);
+		ConstructorInfo ctor = hookType?.GetConstructor(new Type[2] { typeof(MethodBase), typeof(MethodBase) });
+		if (ctor == null)
+		{
+			TShock.Log.ConsoleError("[ShimmerItemReplace] MonoMod.RuntimeDetour 版本不兼容（找不到 Hook(MethodBase, MethodBase)），进度门槛将不会生效。");
+			return;
+		}
+		canShimmerHook = ctor.Invoke(new object[2] { fromMethod, toMethod });
+	}
+
+	private static Assembly FindMonoModRuntimeDetour()
+	{
+		foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+		{
+			if (assembly.GetName().Name == "MonoMod.RuntimeDetour")
+			{
+				return assembly;
+			}
+		}
+		string baseDir = Path.GetDirectoryName(typeof(ShimmerItemReplace).Assembly.Location);
+		if (!string.IsNullOrEmpty(baseDir))
+		{
+			string path = Path.Combine(baseDir, "MonoMod.RuntimeDetour.dll");
+			if (File.Exists(path))
+			{
+				try
+				{
+					return Assembly.LoadFrom(path);
+				}
+				catch (Exception ex)
+				{
+					TShock.Log.Warn("[ShimmerItemReplace] 加载 MonoMod.RuntimeDetour.dll 失败:" + ex.Message);
+				}
+			}
+		}
+		try
+		{
+			return Assembly.Load("MonoMod.RuntimeDetour");
+		}
+		catch
+		{
+			return null;
 		}
 	}
 
@@ -479,10 +538,11 @@ public class ShimmerItemReplace : TerrariaPlugin
 			{
 				Commands.ChatCommands.Remove(Command);
 			}
-			if (canShimmerHook != null)
+			if (canShimmerHook is IDisposable hookDisposable)
 			{
-				canShimmerHook.Dispose();
+				hookDisposable.Dispose();
 			}
+			canShimmerHook = null;
 			if (AddToReload)
 			{
 				GeneralHooks.ReloadEvent -= ReloadConfig;
