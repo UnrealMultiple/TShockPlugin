@@ -3,8 +3,8 @@
 - 作者: yu、羽学（原插件）；本版本由 3145518248 适配 TShock 6.2.1 / Terraria 1.4.5.8
 - 出处: 原插件 ShimmerItemReplace v1.2.2
 - 自定义物品的微光分解产物，并按进度（击败指定 Boss）解锁微光 / 配方
-- 可改写任意配方的产物、材料、需求数量、工作台、猩红/腐化，以及是否可被微光分解
-- 所有改动可一键重置回原版
+- 可改写任意配方的产物、材料、数量、工作台、猩红 / 腐化
+- 所有改动可一键重置回原版，卸载插件时也会自动还原
 
 ## 指令
 
@@ -12,53 +12,87 @@
 | --- | --- | --- |
 | `/sirc load [-d]` | `sirc.admin` | 应用配置，`-d` 打印详细映射 |
 | `/sirc reset` | `sirc.admin` | 还原所有改动（转换表、配方、IsCrafted 系列表） |
-| `/sirc reload` | `sirc.admin` | 重新读取配置文件后应用 |
+| `/sirc reload [-d]` | `sirc.admin` | 重新读取配置文件，还原后重新应用 |
 | `/sirc help` | `sirc.admin` | 帮助 |
 
-指令名与权限可在配置中修改（`CommandNames`、`CommandPermission`）。
+指令名与权限可在配置中修改（`指令名称`、`指令权限`，默认 `sirc.admin`）。
 
 ## 配置
 > 配置文件位置：tshock/ShimmerItemReplace.json（首次启动自动生成）
+
 ```json5
 {
-  "CommandNames": ["sirc"],
-  "CommandPermission": "sirc.admin",
-  "AddToReload": true,
-  "Replace": [
+  "进度名称": ["...插件自动生成的进度说明，不用改..."],
+  "添加重载事件:/reload": true,
+  "指令名称": ["sirc"],
+  "指令权限": "sirc.admin",
+  // 微光物品转换表：来源ID 的物品被微光分解后变成 目标ID
+  "微光物品转换表": [
     {
-      // 把物品 ID 为 itemID 的物品的微光产物改成 targetID
-      "itemID": 0,
-      "targetID": 0,
-      // 为 0 表示覆盖到「所有物品都适用」的兜底表
-      "progress": 0,
-      "clear": false
+      "来源ID": 999,       // 1 ~ 5455，必填
+      "目标ID": 182,       // 1 ~ 5455，必填（阻止转换为 true 时可留 -1）
+      "进度值": 0,         // 0=无条件，1~32 见下方进度表
+      "阻止转换": false,   // true 表示让该物品无法被微光分解（此时忽略目标ID）
+      "自动备注": ""       // 插件自动生成，可留空
     }
   ],
-  "Recipe": [
+  // 分解配方表：给物品补一条微光分解配方（原版没有分解配方时才有意义）
+  "分解配方表": [
     {
-      "createItemID": 0,          // 产物
-      "requiredItem": [0],        // 材料（原版配方不足以匹配时才会新建配方）
-      "requiredStack": [1],       // 各材料数量
-      "requiredTile": -1,         // 工作台，-1 表示不需要
-      "progress": 0,              // 需要的 Boss 进度
-      "crimson": false,
-      "corruption": false,
-      "decraftable": false        // 是否允许被微光分解
+      "进度值": 0,                          // 同上，0~32
+      "合成物品": { "物品ID": 0, "物品数量": 1 },
+      "合成材料": [
+        { "物品ID": 0, "物品数量": 1 }
+      ],
+      "需要猩红": false,                    // 只允许猩红配方
+      "需要腐化": false,                    // 只允许腐化配方
+      "需要工作台": -1                      // -1 表示不需要，其余填图格 ID（如 18=工作台）
     }
   ]
 }
 ```
+
+### 进度值对应关系
+| 值 | 进度 | 值 | 进度 | 值 | 进度 |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 无条件 | 11 | 双子魔眼 | 22 | 月总 |
+| 1 | 史莱姆王 | 12 | 机械骷髅王 | 23 | 衰木 |
+| 2 | 克苏鲁之眼 | 13 | 世纪之花 | 24 | 南瓜王 |
+| 3 | 世吞 / 克脑 | 14 | 石巨人 | 25 | 常绿尖叫怪 |
+| 4 | 蜂王 | 15 | 猪鲨 | 26 | 圣诞坦克 |
+| 5 | 骷髅王 | 16 | 光女 | 27 | 冰雪女王 |
+| 6 | 鹿角怪 | 17 | 教徒 | 28 | 四柱 |
+| 7 | 血肉墙 | 18 | 日耀柱 | 29 | 血月小丑 |
+| 8 | 史莱姆皇后 | 19 | 星云柱 | 30 | 哥布林入侵 |
+| 9 | 任意机械 BOSS | 20 | 星璇柱 | 31 | 海盗入侵 |
+| 10 | 毁灭者 | 21 | 星尘柱 | 32 | 火星暴乱 |
+
+> 配置里所有物品 ID 必须是 1 ~ 5455 之间的合法值。插件会在应用前校验整份配置，
+> 任一条不合法就整份不生效并在控制台提示具体是哪一条，不会出现「只生效一半」的情况。
+
+## 注意
+- 配方与微光表是**全服共享**的运行时数据，`/sirc reset` 只会还原本插件改过的条目，不会整体覆盖别人的改动。
+- 卸载 / 热重载插件时会自动还原它做过的改动。
+- 修改配方后需要刷新分解索引，插件会自动处理；请不要在服务端调用 `Recipe.UpdateRecipeList()`，
+  那是客户端 GUI 专用逻辑，会直接崩服。
 
 ## 更新日志
 ### v1.2.2-1458
 - 适配 TShock 6.2.1 / Terraria 1.4.5.8
 - `Sets.*` → `ItemID.Sets.*`，`RequiredItemEntry` → `Recipe.RequiredItemEntry`
 - 不再覆写 `WorldItem.GetShimmered`（1.4.5.8 原版已优先读取 `ItemID.Sets.ShimmerTransformToItem`），
-  只保留 `Item.CanShimmer` 的钩子处理进度门槛
-- 重置改为快照还原：修复原实现 `recipeGroups.Clear() + SetupRecipes()` 抛 `KeyNotFoundException`、
-  以及重置后 `IsCrafted` 表停留在半截状态（所有物品不可微光）的问题
-- 不再调用客户端专用的 `Recipe.UpdateRecipeList()`（服务端调用会因越界写导致 stack smashing 崩服）
-- 配方表改到 `GamePostInitialize` 后应用（插件构造阶段 `Recipe.numRecipes == 0`）
+  只保留 `Item.CanShimmer` 的钩子处理进度门槛，并改为与原版限制条件「与」判断
+- 添加配方时不再调用客户端专用的 `Recipe.UpdateRecipeList()`（会 stack smashing 崩服），
+  改为刷新 quick lookup / 材料表 / 微光分解表
+- 重置改为「只还原自己改过的条目」：不再整表复制启动快照，也不会冲掉其他插件的改动
+- 卸载 / 热重载时自动还原改动
+- 应用前先校验整份配置（物品 ID、数量、进度值），避免半应用
+- `/sirc reload` 与 `/reload` 都会重新读取配置文件后再应用
+- 修复 `分解配方表` 条数用错上限（`Recipe.maxRequirements` 是单条配方的材料上限）、
+  以及配方变更后没有刷新微光分解表的问题
+- 支持 `需要工作台` 字段；默认权限改为文档中的 `sirc.admin`；补充 `/sirc help`
+- 不再直接引用 MonoMod.RuntimeDetour，改为反射装载：不同 TShock 自带的 MonoMod 版本不一致时不会再在启动阶段报
+  `FileNotFoundException: MonoMod.RuntimeDetour, Version=...`；找不到或版本不兼容时只禁用进度门槛，插件其余功能照常工作。
 
 ## 反馈
 - 优先发 issues -> 共同维护的插件库：https://github.com/UnrealMultiple/TShockPlugin
