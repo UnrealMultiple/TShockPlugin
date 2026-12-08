@@ -88,7 +88,6 @@
   <Project Path="src/ItemDecoration/ItemDecoration.csproj" />
   <Project Path="src/ItemPreserver/ItemPreserver.csproj" />
   <Project Path="src/JourneyUnlock/JourneyUnlock.csproj" />
-  <Project Path="src/Lagrange.XocMat.Adapter/Lagrange.XocMat.Adapter.csproj" />
   <Project Path="src/LazyAPI/LazyAPI.csproj" />
   <Project Path="src/LifemaxExtra/LifemaxExtra.csproj" />
   <Project Path="src/ListPlugins/ListPlugins.csproj" />
