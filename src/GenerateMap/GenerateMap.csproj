@@ -3,7 +3,7 @@
 	<Import Project="..\..\template.targets" />
 
 	<ItemGroup>
-	  <PackageReference Include="SixLabors.ImageSharp" Version="3.2.1" />
+	  <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
 	</ItemGroup>
 
     <PropertyGroup>
